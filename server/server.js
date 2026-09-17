@@ -1,0 +1,112 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+const { initDb } = require('./db');
+
+const videosRouter = require('./routes/videos');
+const poolsRouter = require('./routes/pools');
+const profilesRouter = require('./routes/profiles');
+const tokensRouter = require('./routes/tokens');
+const metadataRouter = require('./routes/metadata');
+
+const app = express();
+const PORT = process.env.PORT || 4100;
+
+// Enable CORS for frontend development & browser extension
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-profile-id']
+}));
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Healthcheck endpoints
+const healthHandler = (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'Tunza Family Video Platform',
+    version: '1.0.0',
+    timestamp: new Date().toISOString()
+  });
+};
+app.get('/api/health', healthHandler);
+app.get('/tunza/api/health', healthHandler);
+
+// Mount API routes at both root (/api) and subpath (/tunza/api) for seamless deployment
+const mountRoutes = (prefix) => {
+  app.use(`${prefix}/videos`, videosRouter);
+  app.use(`${prefix}/pools`, poolsRouter);
+  app.use(`${prefix}/profiles`, profilesRouter);
+  app.use(`${prefix}/auth/tokens`, tokensRouter);
+  app.use(`${prefix}/auth/token`, tokensRouter);
+  app.use(`${prefix}/metadata`, metadataRouter);
+};
+
+mountRoutes('/api');
+mountRoutes('/tunza/api');
+
+// Serve static frontend assets from server/public
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.use('/tunza', express.static(publicDir));
+}
+
+// Catch-all route to serve the Vue 3 SPA frontend for all non-API paths
+app.use((req, res, next) => {
+  if (req.method !== 'GET') {
+    return next();
+  }
+  if (req.path.startsWith('/api') || req.path.startsWith('/tunza/api')) {
+    return next();
+  }
+
+  const indexPath = path.join(__dirname, 'public', 'index.html');
+  if (fs.existsSync(indexPath)) {
+    res.sendFile(indexPath);
+  } else {
+    res.status(200).send(`
+      <!DOCTYPE html>
+      <html>
+        <head><title>Tunza API Server</title></head>
+        <body style="font-family: system-ui; max-width: 600px; margin: 50px auto; padding: 20px; line-height: 1.6;">
+          <h2>🚀 Tunza Server is Running</h2>
+          <p>The backend API is active on port ${PORT}.</p>
+          <p>To view the full app, please run <code>npm run build</code> to compile the frontend, or launch <code>npm run dev</code> for local development.</p>
+          <p>Health check: <a href="/api/health">/api/health</a></p>
+        </body>
+      </html>
+    `);
+  }
+});
+
+// API 404 handler
+app.use(['/api', '/tunza/api'], (req, res) => {
+  res.status(404).json({ error: `Tunza API route ${req.method} ${req.url} not found.` });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('SERVER ERROR:', err.message, err.stack);
+  res.status(500).json({ error: err.message || 'Internal Server Error' });
+});
+
+// Initialize DB and start listening
+initDb().then(() => {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`=======================================================`);
+    console.log(`🎬 TUNZA — Family Video Curation Platform`);
+    console.log(`📡 Backend running on port ${PORT}`);
+    console.log(`🌐 Local Root:   http://localhost:${PORT}`);
+    console.log(`🌐 Subpath URL:  http://localhost:${PORT}/tunza`);
+    console.log(`🔌 Healthcheck:  http://localhost:${PORT}/api/health`);
+    console.log(`=======================================================`);
+  });
+}).catch(err => {
+  console.error('Failed to initialize database:', err);
+  process.exit(1);
+});

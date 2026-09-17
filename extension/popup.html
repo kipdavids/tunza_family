@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Tunza Sender</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <span class="brand-icon">🛡️</span>
+      <span class="brand-title">Tunza</span>
+      <span class="brand-tag">Family Curator</span>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="nav-tabs">
+    <div id="tab-send" class="nav-tab active">Send Video</div>
+    <div id="tab-settings" class="nav-tab">Settings</div>
+  </div>
+
+  <!-- Send Video Tab -->
+  <div id="panel-send">
+    <!-- Preview Box -->
+    <div class="preview-card" id="preview-box">
+      <img id="thumb-img" class="preview-thumb" src="" alt="Thumbnail" />
+      <div class="preview-details">
+        <div id="video-title" class="preview-title">Detecting video...</div>
+        <div id="video-platform" class="preview-meta">Checking current tab</div>
+      </div>
+    </div>
+
+    <!-- Category Selector -->
+    <span class="label">Choose Category</span>
+    <div class="tag-cloud" id="tag-cloud">
+      <span class="tag-chip selected" data-tag="stem">🔬 STEM</span>
+      <span class="tag-chip selected" data-tag="bedtime">🌙 Bedtime</span>
+      <span class="tag-chip" data-tag="manners">🤝 Manners</span>
+      <span class="tag-chip" data-tag="music">🎵 Music</span>
+      <span class="tag-chip" data-tag="cartoons">🎨 Cartoons</span>
+      <span class="tag-chip" data-tag="nature">🦁 Animals</span>
+      <span class="tag-chip" data-tag="coding">💻 Tech</span>
+      <span class="tag-chip" data-tag="adults">☕ Adults</span>
+    </div>
+
+    <!-- Target Pool Selector -->
+    <span class="label">Assign to Pool</span>
+    <select id="pool-select" class="pool-select">
+      <option value="pool_shared">Household Shared (All Family)</option>
+      <option value="pool_baby">Baby Sensory & Lullabies (0-2 yrs)</option>
+      <option value="pool_amani">Junior STEM & Stories (6-9 yrs)</option>
+      <option value="pool_baraka">Teen Coding & Docs (13-17 yrs)</option>
+      <option value="pool_david_private">David's Private Playlist</option>
+    </select>
+
+    <!-- Send Button -->
+    <button id="btn-send" class="btn-send">Save to Tunza</button>
+
+    <div id="status-box" style="display: none;" class="status-msg"></div>
+  </div>
+
+  <!-- Settings Tab -->
+  <div id="panel-settings" style="display: none;">
+    <span class="label">Tunza Server URL</span>
+    <input id="server-url" type="text" class="input-field" placeholder="https://dukadash.co.ke/tunza" value="https://dukadash.co.ke/tunza" />
+
+    <span class="label">API Bearer Token</span>
+    <input id="api-token" type="password" class="input-field" placeholder="tunza_ext_..." value="tunza_ext_dev_token_123" />
+
+    <button id="btn-save-settings" class="btn-send">Save Settings</button>
+    <div id="settings-status" style="display: none;" class="status-msg"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Tunza — Family Video Sender",
+  "version": "1.0.0",
+  "description": "Send any video directly into your household Tunza curated pools with 1 click.",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Send to Tunza"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
