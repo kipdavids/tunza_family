@@ -1,41 +1,60 @@
 <template>
-  <div class="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4">
-    <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+  <div class="min-h-screen bg-[#061a14] text-white flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-[#0a241c] border border-[#123528] rounded-3xl p-6 sm:p-8 shadow-2xl">
       <!-- Top Title -->
       <div class="flex items-center space-x-3 mb-6">
-        <div class="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-2xl">
+        <div class="w-12 h-12 rounded-2xl bg-[#1d8f76]/20 border border-[#25a386]/30 flex items-center justify-center text-2xl">
           📲
         </div>
         <div>
           <h2 class="text-lg font-bold text-white">Save Shared Video to Tunza</h2>
-          <p class="text-xs text-slate-400">Categorize and route to your family's curated pools</p>
+          <p class="text-xs text-[#8fb0a3]">Categorize and route to your family's curated pools</p>
         </div>
+      </div>
+
+      <!-- No URL found -->
+      <div v-if="!rawUrl && !loadingPreview" class="mb-5 p-4 bg-rose-950/40 border border-rose-900 rounded-2xl text-xs text-rose-300">
+        No video link was found in this share. Open the share sheet from a video and choose Tunza again.
       </div>
 
       <!-- Loading State -->
-      <div v-if="loadingPreview" class="p-5 bg-slate-950/60 rounded-2xl border border-slate-800 flex items-center space-x-3 mb-5">
-        <Loader2 class="w-5 h-5 text-indigo-400 animate-spin" />
-        <span class="text-xs text-slate-300">Extracting shared video info...</span>
+      <div v-if="loadingPreview" class="p-5 bg-[#061a14]/60 rounded-2xl border border-[#123528] flex items-center space-x-3 mb-5">
+        <Loader2 class="w-5 h-5 text-[#4dd0b1] animate-spin" />
+        <span class="text-xs text-[#bfd4cc]">Extracting shared video info...</span>
       </div>
 
-      <!-- Preview Card -->
-      <div v-else-if="preview" class="mb-5 p-4 bg-slate-950 rounded-2xl border border-slate-800 flex gap-4 items-center">
-        <div class="w-28 aspect-video bg-black rounded-xl overflow-hidden shrink-0">
-          <img v-if="preview.thumbnail" :src="preview.thumbnail" class="w-full h-full object-cover" />
-          <div v-else class="w-full h-full flex items-center justify-center text-xl">🎬</div>
+      <!-- Preview Card + editable harvested title -->
+      <div v-if="!loadingPreview && (preview || rawUrl)" class="mb-5 p-4 bg-[#061a14] rounded-2xl border border-[#123528] space-y-3">
+        <div class="flex gap-4 items-center">
+          <div class="w-28 aspect-video bg-black rounded-xl overflow-hidden shrink-0">
+            <img v-if="preview?.thumbnail" :src="preview.thumbnail" class="w-full h-full object-cover" alt="" />
+            <div v-else class="w-full h-full flex items-center justify-center text-xl">🎬</div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-[11px] text-[#8fb0a3] truncate">{{ preview?.author || 'Platform Video' }}</p>
+            <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#123528] text-[10px] font-mono text-[#86d9c7]">
+              {{ (preview?.platform || 'link').toUpperCase() }}
+            </span>
+            <p class="text-[10px] text-[#5f8778] font-mono truncate mt-1" :title="rawUrl">{{ rawUrl }}</p>
+          </div>
         </div>
-        <div class="flex-1 min-w-0">
-          <h4 class="text-xs font-bold text-white truncate mb-1">{{ preview.title }}</h4>
-          <p class="text-[11px] text-slate-400 truncate">{{ preview.author || 'Platform Video' }}</p>
-          <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-indigo-300">
-            {{ preview.platform?.toUpperCase() }}
-          </span>
+
+        <div>
+          <label for="share-title" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5 uppercase tracking-wider">Title</label>
+          <input
+            id="share-title"
+            v-model="title"
+            type="text"
+            maxlength="140"
+            placeholder="Video title (editable)"
+            class="w-full px-3 py-2.5 rounded-xl bg-[#061a14] border border-[#123528] text-sm text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]"
+          />
         </div>
       </div>
 
       <!-- Target Pools -->
       <div class="mb-5">
-        <label class="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">Target Pools</label>
+        <label class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">Target Pools</label>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label
             v-for="pool in pools"
@@ -43,38 +62,80 @@
             :class="[
               'flex items-center space-x-2.5 p-3 rounded-xl border text-xs cursor-pointer transition select-none',
               selectedPoolIds.includes(pool.id)
-                ? 'bg-indigo-950/40 border-indigo-500/60 text-white'
-                : 'bg-slate-950 border-slate-800/80 text-slate-400'
+                ? 'bg-[#062019]/40 border-[#25a386]/60 text-white'
+                : 'bg-[#061a14] border-[#123528]/80 text-[#8fb0a3]'
             ]"
           >
             <input
               type="checkbox"
               :value="pool.id"
               v-model="selectedPoolIds"
-              class="rounded border-slate-700 text-indigo-600 focus:ring-0 w-4 h-4"
+              class="rounded border-[#1b4a38] text-[#1d8f76] focus:ring-0 w-4 h-4"
             />
             <span class="font-medium truncate">{{ pool.name }}</span>
           </label>
         </div>
       </div>
 
-      <!-- Quick Category Pills -->
+      <!-- Categories / Tags -->
       <div class="mb-6">
-        <label class="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">Quick Category Tags</label>
-        <div class="flex flex-wrap gap-1.5">
+        <label class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">
+          Categories &amp; Tags
+          <span v-if="selectedTags.length" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#1d8f76]/30 text-[#bfe7dc] normal-case">{{ selectedTags.length }} selected</span>
+        </label>
+
+        <!-- Selected tags (tap to remove) -->
+        <div v-if="selectedTags.length" class="flex flex-wrap gap-1.5 mb-2">
           <button
-            v-for="tag in ['bedtime', 'stem', 'manners', 'music', 'cartoons', 'nature', 'coding', 'adults']"
-            :key="tag"
+            v-for="tag in selectedTags"
+            :key="'sel-' + tag"
             type="button"
             @click="toggleTag(tag)"
+            :aria-label="'Remove tag ' + tag"
+            class="px-3 py-1 rounded-xl text-xs font-semibold border capitalize bg-[#1d8f76]/30 border-[#25a386] text-[#bfe7dc] flex items-center gap-1.5"
+          >
+            {{ tag }}
+            <span aria-hidden="true" class="opacity-70">×</span>
+          </button>
+        </div>
+
+        <!-- Suggested tags: real account categories first, then evergreen suggestions -->
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="tag in tagSuggestions"
+            :key="'sug-' + tag"
+            type="button"
+            @click="toggleTag(tag)"
+            :aria-pressed="selectedTags.includes(tag)"
             :class="[
               'px-3 py-1 rounded-xl text-xs font-medium border capitalize transition',
               selectedTags.includes(tag)
-                ? 'bg-indigo-600/30 border-indigo-500 text-indigo-200'
-                : 'bg-slate-950 border-slate-800 text-slate-400'
+                ? 'bg-[#062019]/40 border-[#25a386] text-white'
+                : 'bg-[#061a14] border-[#123528] text-[#8fb0a3]'
             ]"
           >
             {{ tag }}
+          </button>
+        </div>
+
+        <!-- Custom tag input -->
+        <div class="flex gap-2 mt-2.5">
+          <input
+            v-model="customTag"
+            type="text"
+            maxlength="24"
+            placeholder="Add your own tag…"
+            aria-label="Add your own tag"
+            @keydown.enter.prevent="addCustomTag"
+            class="flex-1 px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-xs text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]"
+          />
+          <button
+            type="button"
+            @click="addCustomTag"
+            :disabled="!customTag.trim()"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#123528] text-[#bfd4cc] hover:text-white transition disabled:opacity-40"
+          >
+            Add
           </button>
         </div>
       </div>
@@ -94,14 +155,14 @@
       <div class="flex space-x-3">
         <button
           @click="goToHome"
-          class="flex-1 py-3 px-4 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition"
+          class="flex-1 py-3 px-4 rounded-xl text-xs font-semibold bg-[#123528] text-[#bfd4cc] hover:text-white transition"
         >
           Cancel
         </button>
         <button
           @click="saveVideo"
           :disabled="saving || !rawUrl || selectedPoolIds.length === 0"
-          class="flex-1 py-3 px-4 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition disabled:bg-slate-800 disabled:text-slate-500 flex items-center justify-center space-x-1"
+          class="flex-1 py-3 px-4 rounded-xl text-xs font-bold bg-[#1d8f76] hover:bg-[#25a386] text-white shadow-lg shadow-[#1d8f76]/30 transition disabled:bg-[#123528] disabled:text-[#5f8778] flex items-center justify-center space-x-1"
         >
           <Loader2 v-if="saving" class="w-4 h-4 animate-spin" />
           <span v-else>Save Video</span>
@@ -112,7 +173,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Loader2 } from 'lucide-vue-next';
 import { api } from '../services/api';
@@ -122,19 +183,37 @@ const route = useRoute();
 const router = useRouter();
 
 const rawUrl = ref('');
+const title = ref('');
 const preview = ref(null);
 const loadingPreview = ref(false);
 const saving = ref(false);
 const pools = ref([]);
-const selectedPoolIds = ref(['pool_shared']);
-const selectedTags = ref(['stem']);
+const categories = ref([]);
+const selectedPoolIds = ref(['pool_general']);
+const selectedTags = ref([]);
+const customTag = ref('');
 const successMsg = ref('');
 const errorMsg = ref('');
 
+// Real account categories first, evergreen family suggestions as fallback
+const DEFAULT_SUGGESTIONS = ['bedtime', 'stem', 'manners', 'music', 'cartoons', 'nature', 'coding', 'adults'];
+const tagSuggestions = computed(() => {
+  const fromCats = categories.value.map((c) => (c.slug || c.name || '').toLowerCase().trim()).filter(Boolean);
+  return Array.from(new Set([...fromCats, ...DEFAULT_SUGGESTIONS]));
+});
+
 onMounted(async () => {
-  // Load pools
+  // Load pools + account categories (best effort — defaults stay usable on failure)
   try {
     pools.value = await api.getPools();
+    const ids = pools.value.map((p) => p.id);
+    // Default to the Family Library (pool_general), else the first real pool
+    selectedPoolIds.value = ids.includes('pool_general')
+      ? ['pool_general']
+      : (ids.length ? [ids[0]] : ['pool_general']);
+  } catch (e) {}
+  try {
+    categories.value = await api.getCategories();
   } catch (e) {}
 
   // Parse query params from share intent
@@ -151,10 +230,14 @@ onMounted(async () => {
       candidateUrl = match[1];
     }
   }
+  // Some apps put the link in `text` only, others in `title`
+  if (!candidateUrl && qTitle && /^https?:\/\//i.test(qTitle)) {
+    candidateUrl = qTitle;
+  }
 
   if (candidateUrl) {
     rawUrl.value = candidateUrl;
-    resolvePreview(candidateUrl, qTitle);
+    resolvePreview(candidateUrl, typeof qTitle === 'string' && !/^https?:\/\//i.test(qTitle) ? qTitle : '');
   }
 });
 
@@ -177,16 +260,26 @@ const resolvePreview = async (url, fallbackTitle) => {
       };
     }
   } finally {
+    title.value = preview.value?.title || fallbackTitle || '';
     loadingPreview.value = false;
   }
 };
 
 const toggleTag = (tag) => {
-  if (selectedTags.value.includes(tag)) {
-    selectedTags.value = selectedTags.value.filter(t => t !== tag);
+  const t = String(tag).toLowerCase().trim();
+  if (!t) return;
+  if (selectedTags.value.includes(t)) {
+    selectedTags.value = selectedTags.value.filter((x) => x !== t);
   } else {
-    selectedTags.value.push(tag);
+    selectedTags.value.push(t);
   }
+};
+
+const addCustomTag = () => {
+  const t = customTag.value.toLowerCase().trim().replace(/\s+/g, '-');
+  if (!t) return;
+  if (!selectedTags.value.includes(t)) selectedTags.value.push(t);
+  customTag.value = '';
 };
 
 const saveVideo = async () => {
@@ -197,7 +290,7 @@ const saveVideo = async () => {
   try {
     await api.addVideo({
       url: rawUrl.value,
-      title: preview.value?.title || '',
+      title: title.value.trim() || preview.value?.title || '',
       thumbnail: preview.value?.thumbnail || '',
       duration: preview.value?.duration || '00:00',
       author: preview.value?.author || '',

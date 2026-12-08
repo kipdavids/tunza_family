@@ -2,6 +2,8 @@
  * Tunza API client with dynamic subpath awareness
  */
 function getApiBase() {
+  const envBase = import.meta.env?.VITE_API_URL;
+  if (envBase) return String(envBase).replace(/\/$/, '');
   if (typeof window !== 'undefined' && window.location.pathname.includes('/tunza')) {
     return '/tunza/api';
   }
@@ -16,6 +18,20 @@ export async function apiRequest(endpoint, options = {}) {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
+
+  // Attach active user context if stored
+  const storedUser = localStorage.getItem('tunza_user');
+  if (storedUser) {
+    try {
+      const parsed = JSON.parse(storedUser);
+      if (parsed?.account_id) {
+        headers['x-account-id'] = parsed.account_id;
+      }
+      if (parsed?.id) {
+        headers['x-user-id'] = parsed.id;
+      }
+    } catch (e) {}
+  }
 
   // Attach active profile id if stored
   const activeProfile = localStorage.getItem('tunza_active_profile');
@@ -46,15 +62,54 @@ export async function apiRequest(endpoint, options = {}) {
 }
 
 export const api = {
+  // Authentication
+  register: (userData) => apiRequest('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(userData)
+  }),
+  login: (credentials) => apiRequest('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials)
+  }),
+  googleLogin: (googleData) => apiRequest('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify(googleData)
+  }),
+
   // Profiles
-  getProfiles: () => apiRequest('/profiles'),
+  getProfiles: (accountId) => apiRequest(accountId ? `/profiles?account_id=${accountId}` : '/profiles'),
   verifyPin: (profile_id, pin) => apiRequest('/profiles/verify-pin', {
     method: 'POST',
     body: JSON.stringify({ profile_id, pin })
   }),
+  kidLogin: (data) => apiRequest('/profiles/kid-login', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  askParentHelp: (profileId, account_id) => apiRequest(`/profiles/${profileId}/ask-parent`, {
+    method: 'POST',
+    body: JSON.stringify({ account_id })
+  }),
+  getLoginRequests: (accountId) => apiRequest(`/profiles/login-requests/list${accountId ? `?account_id=${encodeURIComponent(accountId)}` : ''}`),
+  getLoginRequest: (id) => apiRequest(`/profiles/login-requests/${id}`),
+  approveLoginRequest: (id, data) => apiRequest(`/profiles/login-requests/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
   saveProfile: (profileData) => apiRequest('/profiles', {
     method: 'POST',
     body: JSON.stringify(profileData)
+  }),
+  createProfile: (profileData) => apiRequest('/profiles', {
+    method: 'POST',
+    body: JSON.stringify(profileData)
+  }),
+  quickApproveForKid: (profileId, data) => apiRequest(`/profiles/${profileId}/quick-approve`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  deleteProfile: (profileId) => apiRequest(`/profiles/${profileId}`, {
+    method: 'DELETE'
   }),
 
   // Pools
@@ -69,6 +124,20 @@ export const api = {
     body: JSON.stringify(poolData)
   }),
   deletePool: (poolId) => apiRequest(`/pools/${poolId}`, {
+    method: 'DELETE'
+  }),
+
+  // Categories
+  getCategories: (accountId) => apiRequest(accountId ? `/categories?account_id=${accountId}` : '/categories'),
+  createCategory: (categoryData) => apiRequest('/categories', {
+    method: 'POST',
+    body: JSON.stringify(categoryData)
+  }),
+  updateCategory: (categoryId, categoryData) => apiRequest(`/categories/${categoryId}`, {
+    method: 'PUT',
+    body: JSON.stringify(categoryData)
+  }),
+  deleteCategory: (categoryId) => apiRequest(`/categories/${categoryId}`, {
     method: 'DELETE'
   }),
 
@@ -104,5 +173,69 @@ export const api = {
   }),
   deleteToken: (tokenId) => apiRequest(`/auth/tokens/${tokenId}`, {
     method: 'DELETE'
-  })
+  }),
+
+  // Share links
+  createShareLink: (payload) => apiRequest('/share/create', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  }),
+  getShareLink: (token) => apiRequest(`/share/${token}`),
+
+  // Household Billing & Subscription
+  getSubscription: () => apiRequest('/billing/subscription'),
+  getBillingHistory: () => apiRequest('/billing/history'),
+  getInvoice: (invoiceId) => apiRequest(`/billing/invoice/${invoiceId}`),
+  cancelSubscription: (reason, feedback) => apiRequest('/billing/cancel', {
+    method: 'POST',
+    body: JSON.stringify({ reason, feedback })
+  }),
+  reactivateSubscription: () => apiRequest('/billing/reactivate', {
+    method: 'POST'
+  }),
+  pauseSubscription: (pause_months, resume_date) => apiRequest('/billing/pause', {
+    method: 'POST',
+    body: JSON.stringify({ pause_months, resume_date })
+  }),
+
+  // Account Settings & Data Protection
+  updateBillingDetails: (details) => apiRequest('/account/billing-details', {
+    method: 'PUT',
+    body: JSON.stringify(details)
+  }),
+  saveTheme: (theme) => apiRequest('/account/theme', {
+    method: 'PUT',
+    body: JSON.stringify({ theme })
+  }),
+  getKidLockSeconds: () => apiRequest('/account/kid-lock'),
+  saveKidLockSeconds: (seconds) => apiRequest('/account/kid-lock', {
+    method: 'PUT',
+    body: JSON.stringify({ seconds })
+  }),
+  deleteAccount: (pin, confirmation) => apiRequest('/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ pin, confirmation })
+  }),
+
+  // Owner Superadmin Dashboard
+  getAdminMetrics: () => apiRequest('/admin/metrics'),
+  getAdminAccounts: (params = {}) => {
+    const sp = new URLSearchParams();
+    if (params.search) sp.append('search', params.search);
+    if (params.plan) sp.append('plan', params.plan);
+    if (params.status) sp.append('status', params.status);
+    const qs = sp.toString();
+    return apiRequest(`/admin/accounts${qs ? '?' + qs : ''}`);
+  },
+  getAdminAccount: (id) => apiRequest(`/admin/accounts/${id}`),
+  overrideAdminSubscription: (id, data) => apiRequest(`/admin/accounts/${id}/override-subscription`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  setAdminAccountStatus: (id, status, reason) => apiRequest(`/admin/accounts/${id}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status, reason })
+  }),
+  getAdminTransactions: () => apiRequest('/admin/transactions'),
+  getAdminCancellations: () => apiRequest('/admin/cancellations')
 };

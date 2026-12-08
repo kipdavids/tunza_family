@@ -1,19 +1,32 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
     <div
       :class="[
-        'w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center transform transition-transform duration-200',
+        'w-full max-w-sm rounded-3xl p-6 sm:p-7 shadow-2xl text-center transform transition-all duration-200 border',
         hasError ? 'animate-shake' : ''
       ]"
+      :style="{
+        backgroundColor: 'var(--card, #ffffff)',
+        borderColor: 'var(--line, #e2e8f0)',
+        color: 'var(--ink, #12233a)'
+      }"
     >
       <!-- Profile Header -->
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg shadow-indigo-500/20">
+      <div
+        class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg border"
+        :style="{
+          background: 'linear-gradient(135deg, var(--teal, #1d8f76) 0%, var(--accent-primary, #7c5cf5) 100%)',
+          borderColor: 'var(--teal, #1d8f76)'
+        }"
+      >
         {{ profile?.avatar || '🔒' }}
       </div>
-      <h3 class="text-xl font-bold text-white mb-1">
+      <h3 class="text-xl font-bold mb-1" :style="{ color: 'var(--ink, #12233a)' }">
         {{ title || (profile ? `Enter PIN for ${profile.name}` : 'Parental Lock') }}
       </h3>
-      <p class="text-xs text-slate-400 mb-6">Adult PIN required to access curator mode or switch profiles</p>
+      <p class="text-xs mb-6" :style="{ color: 'var(--ink-soft, #64748b)' }">
+        Adult PIN required to access curator mode or switch profiles
+      </p>
 
       <!-- PIN Digits Display -->
       <div class="flex justify-center space-x-3 mb-6">
@@ -22,43 +35,68 @@
           :key="i"
           :class="[
             'w-4 h-4 rounded-full border-2 transition-all duration-150',
-            pin.length >= i
-              ? 'bg-indigo-500 border-indigo-400 scale-110 shadow-md shadow-indigo-500/40'
-              : 'border-slate-600 bg-slate-800/50'
+            pin.length >= i ? 'scale-110 shadow-md' : 'opacity-40'
           ]"
+          :style="{
+            backgroundColor: pin.length >= i ? 'var(--accent-primary, #1d8f76)' : 'var(--paper, #f8fafc)',
+            borderColor: pin.length >= i ? 'var(--teal, #1d8f76)' : 'var(--line, #cbd5e1)'
+          }"
         ></div>
       </div>
 
       <!-- Error Message -->
-      <div v-if="errorMessage" class="text-xs text-rose-400 font-medium mb-4 bg-rose-950/40 py-1.5 px-3 rounded-lg border border-rose-900/50">
+      <div
+        v-if="errorMessage"
+        class="text-xs font-semibold mb-4 py-2 px-3 rounded-xl border bg-rose-500/10 text-rose-600 border-rose-500/30"
+      >
         {{ errorMessage }}
       </div>
 
       <!-- Numeric Keypad -->
-      <div class="grid grid-cols-3 gap-3 mb-5 max-w-[260px] mx-auto">
+      <div class="grid grid-cols-3 gap-2.5 mb-6 max-w-[260px] mx-auto">
         <button
           v-for="n in [1,2,3,4,5,6,7,8,9]"
           :key="n"
           @click="addDigit(n)"
-          class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 text-xl font-bold text-white border border-slate-700/50 transition-all flex items-center justify-center shadow"
+          class="h-13 rounded-2xl active:scale-95 text-xl font-bold border transition-all flex items-center justify-center shadow-xs hover:opacity-85"
+          :style="{
+            backgroundColor: 'var(--paper, #f8fafc)',
+            borderColor: 'var(--line, #cbd5e1)',
+            color: 'var(--ink, #12233a)'
+          }"
         >
           {{ n }}
         </button>
         <button
           @click="clearPin"
-          class="h-14 rounded-2xl bg-slate-800/40 hover:bg-slate-800 text-xs font-semibold text-slate-400 border border-slate-800 transition-all flex items-center justify-center"
+          class="h-13 rounded-2xl text-[11px] font-bold border transition-all flex items-center justify-center hover:opacity-80"
+          :style="{
+            backgroundColor: 'var(--paper, #f8fafc)',
+            borderColor: 'var(--line, #cbd5e1)',
+            color: 'var(--ink-soft, #64748b)'
+          }"
         >
           CLEAR
         </button>
         <button
           @click="addDigit(0)"
-          class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 text-xl font-bold text-white border border-slate-700/50 transition-all flex items-center justify-center shadow"
+          class="h-13 rounded-2xl active:scale-95 text-xl font-bold border transition-all flex items-center justify-center shadow-xs hover:opacity-85"
+          :style="{
+            backgroundColor: 'var(--paper, #f8fafc)',
+            borderColor: 'var(--line, #cbd5e1)',
+            color: 'var(--ink, #12233a)'
+          }"
         >
           0
         </button>
         <button
           @click="removeDigit"
-          class="h-14 rounded-2xl bg-slate-800/40 hover:bg-slate-800 text-sm font-semibold text-slate-400 border border-slate-800 transition-all flex items-center justify-center"
+          class="h-13 rounded-2xl text-base font-bold border transition-all flex items-center justify-center hover:opacity-80"
+          :style="{
+            backgroundColor: 'var(--paper, #f8fafc)',
+            borderColor: 'var(--line, #cbd5e1)',
+            color: 'var(--ink-soft, #64748b)'
+          }"
         >
           ⌫
         </button>
@@ -68,19 +106,23 @@
       <div class="flex space-x-3">
         <button
           @click="$emit('cancel')"
-          class="flex-1 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 transition"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold border transition hover:opacity-80"
+          :style="{
+            backgroundColor: 'var(--paper, #f8fafc)',
+            borderColor: 'var(--line, #cbd5e1)',
+            color: 'var(--ink-soft, #64748b)'
+          }"
         >
           Cancel
         </button>
         <button
           @click="submitPin"
           :disabled="pin.length < 4 || loading"
-          :class="[
-            'flex-1 py-3 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center space-x-1',
-            pin.length === 4 && !loading
-              ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 active:scale-98'
-              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-          ]"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center space-x-1 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+          :style="{
+            backgroundColor: 'var(--accent-primary, #1d8f76)',
+            boxShadow: '0 8px 20px var(--accent-glow, rgba(29,143,118,0.3))'
+          }"
         >
           <span v-if="loading">Verifying...</span>
           <span v-else>Unlock</span>
@@ -91,7 +133,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, watch, onMounted, onUnmounted } from 'vue';
 
 const props = defineProps({
   profile: {
@@ -101,20 +143,36 @@ const props = defineProps({
   title: {
     type: String,
     default: ''
+  },
+  loading: {
+    type: Boolean,
+    default: false
+  },
+  errorMessage: {
+    type: String,
+    default: ''
   }
 });
 
-const emit = defineEmits(['success', 'cancel']);
+const emit = defineEmits(['submit', 'cancel', 'success']);
 
 const pin = ref('');
-const errorMessage = ref('');
 const hasError = ref(false);
-const loading = ref(false);
+
+watch(() => props.errorMessage, (newVal) => {
+  if (newVal) {
+    hasError.value = true;
+    setTimeout(() => {
+      hasError.value = false;
+      pin.value = '';
+    }, 600);
+  }
+});
 
 const addDigit = (digit) => {
+  if (props.loading) return;
   if (pin.value.length < 4) {
-    pin.value += String(digit);
-    errorMessage.value = '';
+    pin.value += digit.toString();
     if (pin.value.length === 4) {
       submitPin();
     }
@@ -122,46 +180,33 @@ const addDigit = (digit) => {
 };
 
 const removeDigit = () => {
+  if (props.loading) return;
   if (pin.value.length > 0) {
     pin.value = pin.value.slice(0, -1);
-    errorMessage.value = '';
   }
 };
 
 const clearPin = () => {
+  if (props.loading) return;
   pin.value = '';
-  errorMessage.value = '';
 };
 
 const submitPin = () => {
-  if (pin.value.length < 4) return;
-  loading.value = true;
-
-  emit('submit', {
-    pin: pin.value,
-    onSuccess: () => {
-      loading.value = false;
-      emit('success');
-    },
-    onError: (msg) => {
-      loading.value = false;
-      errorMessage.value = msg || 'Incorrect PIN. Default is 1234.';
-      hasError.value = true;
-      pin.value = '';
-      setTimeout(() => {
-        hasError.value = false;
-      }, 500);
-    }
-  });
+  if (pin.value.length === 4 && !props.loading) {
+    emit('submit', pin.value);
+  }
 };
 
 const handleKeyDown = (e) => {
+  if (props.loading) return;
   if (e.key >= '0' && e.key <= '9') {
-    addDigit(e.key);
+    addDigit(parseInt(e.key, 10));
   } else if (e.key === 'Backspace') {
     removeDigit();
   } else if (e.key === 'Escape') {
     emit('cancel');
+  } else if (e.key === 'Enter' && pin.value.length === 4) {
+    submitPin();
   }
 };
 
@@ -173,14 +218,3 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown);
 });
 </script>
-
-<style scoped>
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-8px); }
-  40%, 80% { transform: translateX(8px); }
-}
-.animate-shake {
-  animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
-}
-</style>

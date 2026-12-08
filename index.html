@@ -1,25 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#0f172a" />
-    <meta name="description" content="Tunza — Child-Safe, Curated Video Platform for the Household" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <title>Tunza — Family Video Platform</title>
-  </head>
-  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(err => {
-            console.log('SW registration note:', err);
-          });
-        });
-      }
-    </script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- MWG: dark-mode-toggle — declare support up front so light-dark() and the theme script agree -->
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Tunza — Child-Safe, Curated Video Platform for the Household" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
+  <link rel="dns-prefetch" href="https://i.ytimg.com">
+  <link rel="dns-prefetch" href="https://img.youtube.com">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.44.0/iconfont/tabler-icons.min.css">
+  <title>Tunza — Family Video Platform</title>
+
+  <script>
+    /* MWG dark-mode-toggle: read the saved override before first paint. */
+    (function () {
+      try {
+        var saved = localStorage.getItem('tunza-theme');
+        if (!saved) {
+          saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', saved);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- MWG accessibility: skip link is the first focusable element -->
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div id="app"></div>
+
+  <noscript>
+    <div style="padding:2rem;font-family:system-ui;text-align:center">
+      Tunza needs JavaScript to run the family video library. Please enable it in your browser.
+    </div>
+  </noscript>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
 </html>

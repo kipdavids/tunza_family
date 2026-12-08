@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Tunza — Family Video Sender",
-  "version": "1.0.0",
-  "description": "Send any video directly into your household Tunza curated pools with 1 click.",
+  "version": "1.1.0",
+  "description": "Send videos to Tunza and best-effort skip ads on YouTube/Vimeo players.",
   "permissions": [
     "activeTab",
     "contextMenus",
     "storage",
-    "tabs"
+    "tabs",
+    "debugger"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -18,5 +19,18 @@
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://www.youtube-nocookie.com/*",
+        "https://player.vimeo.com/*",
+        "https://vimeo.com/*"
+      ],
+      "js": ["ad-skipper.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
 }

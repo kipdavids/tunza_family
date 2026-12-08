@@ -42,9 +42,12 @@ export class YouTubeProvider extends VideoProvider {
   }
 
   getEmbedUrl(id, options = {}) {
-    const autoplay = options.autoplay ? '1' : '0';
+    const autoplay = options.autoplay !== undefined ? (options.autoplay ? '1' : '0') : '1';
     const loop = options.loop ? `1&playlist=${id}` : '0';
-    // Strict privacy-enhanced distraction-free embed
-    return `https://www.youtube-nocookie.com/embed/${id}?autoplay=${autoplay}&rel=0&modestbranding=1&controls=1&iv_load_policy=3&fs=1&playsinline=1&loop=${loop}`;
+    const controls = options.controls !== undefined ? (options.controls ? '1' : '0') : '0';
+    const origin = typeof window !== 'undefined' && window.location && window.location.origin
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : '';
+    return `https://www.youtube-nocookie.com/embed/${id}?autoplay=${autoplay}&controls=${controls}&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&loop=${loop}&enablejsapi=1${origin}`;
   }
 }

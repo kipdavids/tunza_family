@@ -5,3 +5,5 @@ temp_server_build
 .DS_Store
 Thumbs.db
 server/tunza.db-journal
+
+.vercel

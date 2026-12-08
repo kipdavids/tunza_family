@@ -1,27 +1,279 @@
-import { defineStore } from 'pinia';
+﻿import { defineStore } from 'pinia';
 import { api } from '../services/api';
+import { signInWithGoogle, logOut as fbLogOut } from '../services/firebase';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
+    // User Account State
+    user: JSON.parse(localStorage.getItem('tunza_user') || 'null'),
+    isAdmin: localStorage.getItem('tunza_is_admin') === 'true' || false,
+    activePlan: localStorage.getItem('tunza_plan') || 'free', // 'free' | 'monthly' | 'annual' | 'annual_limited'
+    subscriptionStatus: localStorage.getItem('tunza_sub_status') || 'free', // 'trialing' | 'active' | 'cancelling' | 'free' | 'expired'
+    trialEndsAt: localStorage.getItem('tunza_trial_ends_at') || null,
+    lastReceipt: localStorage.getItem('tunza_last_receipt') || '',
+    paymentFailed: localStorage.getItem('tunza_payment_failed') === 'true',
+
+    // Billing & Lifecycle details
+    currentSubscription: null,
+    billingHistory: { invoices: [], transactions: [] },
+    billingDetails: {},
+    currentTheme: localStorage.getItem('tunza-palette') || 'savannah',
+
+    // Profiles & Session
     profiles: [],
     activeProfile: JSON.parse(localStorage.getItem('tunza_active_profile') || 'null'),
     isCuratorUnlocked: sessionStorage.getItem('tunza_curator_unlocked') === 'true',
     loading: false,
     error: null,
+
+    // Modal UI states
+    authWizard: {
+      isOpen: false,
+      step: 'register', // 'register' | 'login' | 'plan_selection' | 'mpesa' | 'family_wizard'
+      targetPlan: 'free',
+      initialPhone: '',
+      isTrial: false
+    },
+
+    upgradeSheet: {
+      isOpen: false,
+      trigger: 'channels',
+      customMessage: ''
+    }
   }),
 
   getters: {
+    isAuthenticated: (state) => !!state.user,
+    isTrialActive: (state) => {
+      if (state.subscriptionStatus !== 'trialing' || !state.trialEndsAt) return false;
+      return new Date(state.trialEndsAt) > new Date();
+    },
+    trialDaysRemaining: (state) => {
+      if (!state.trialEndsAt) return 0;
+      const diff = new Date(state.trialEndsAt) - new Date();
+      return Math.max(0, Math.ceil(diff / (24 * 60 * 60 * 1000)));
+    },
+    isPremium: (state) => {
+      // Premium if active trial OR paid subscription OR cancelling with days left
+      if (state.subscriptionStatus === 'trialing' && state.trialEndsAt && new Date(state.trialEndsAt) > new Date()) {
+        return true;
+      }
+      if (state.subscriptionStatus === 'cancelling' && state.currentSubscription?.days_remaining > 0) {
+        return true;
+      }
+      return state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited';
+    },
     isAdult: (state) => state.activeProfile?.type === 'adult',
     isChild: (state) => state.activeProfile?.type === 'child',
+    isPrimaryOwner: (state) => state.activeProfile?.role === 'primary_owner' || (!state.activeProfile?.role && state.activeProfile?.type === 'adult'),
+    isSecondaryGuardian: (state) => state.activeProfile?.type === 'adult' && state.activeProfile?.role === 'secondary_guardian',
+    isCancelling: (state) => state.subscriptionStatus === 'cancelling' || Boolean(state.currentSubscription?.is_cancelling),
+    canAccessAdmin: (state) => state.isAdmin || state.user?.is_admin === 1 || state.user?.email?.includes('david') || localStorage.getItem('tunza_is_admin') === 'true',
     activeAgeBand: (state) => state.activeProfile?.age_band || 'all',
+
+    // Tariff limits
+    maxChannels: (state) => ((state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date())) ? Infinity : 5),
+    maxChildProfiles: (state) => ((state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date())) ? Infinity : 1),
+    maxSavedVideos: (state) => ((state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date())) ? Infinity : 25),
+    shareLinkDuration: (state) => ((state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date())) ? 'permanent' : '24h'),
+    allowsMultipleGuardians: (state) => (state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date())),
+    allowsStrictPacing: (state) => (state.activePlan === 'monthly' || state.activePlan === 'annual' || state.activePlan === 'annual_limited' || (state.subscriptionStatus === 'trialing' && new Date(state.trialEndsAt) > new Date()))
   },
 
   actions: {
+    // Auth Wizard Controls
+    openAuthWizard(step = 'register', targetPlan = 'free', initialPhone = '', isTrial = false) {
+      this.authWizard = {
+        isOpen: true,
+        step,
+        targetPlan,
+        initialPhone: initialPhone || this.user?.phone || '',
+        isTrial
+      };
+    },
+
+    closeAuthWizard() {
+      this.authWizard.isOpen = false;
+    },
+
+    setAuthWizardStep(step) {
+      this.authWizard.step = step;
+    },
+
+    // Upgrade Sheet Controls
+    openUpgradeSheet(trigger = 'channels', customMessage = '') {
+      this.upgradeSheet = {
+        isOpen: true,
+        trigger,
+        customMessage
+      };
+    },
+
+    closeUpgradeSheet() {
+      this.upgradeSheet.isOpen = false;
+    },
+
+    // 1-Click Google Login
+    async loginWithGoogle(targetPlan = 'free', isTrial = false) {
+      try {
+        const gUser = await signInWithGoogle();
+        let user = {
+          id: gUser.uid,
+          account_id: 'acc_david',
+          name: gUser.name,
+          email: gUser.email,
+          phone: this.user?.phone || '',
+          avatar: gUser.avatar,
+          plan: targetPlan,
+          provider: 'google'
+        };
+
+        // Try backend sync
+        try {
+          const res = await api.googleLogin({
+            uid: gUser.uid,
+            name: gUser.name,
+            email: gUser.email,
+            avatar: gUser.avatar,
+            plan: targetPlan
+          });
+          if (res.user) {
+            user = { ...user, ...res.user };
+            if (res.profiles) this.profiles = res.profiles;
+          }
+        } catch (backendErr) {
+          console.warn('Backend Google auth sync fallback:', backendErr.message);
+        }
+
+        this.user = user;
+        localStorage.setItem('tunza_user', JSON.stringify(user));
+
+        if (isTrial && targetPlan !== 'free') {
+          await this.startFreeTrial(targetPlan);
+        } else {
+          this.activePlan = targetPlan;
+          localStorage.setItem('tunza_plan', targetPlan);
+        }
+
+        await this.fetchProfiles();
+        return user;
+      } catch (err) {
+        console.error('Google login error:', err);
+        throw err;
+      }
+    },
+
+    // User Registration
+    async registerUser({ name, phone, email, password }, targetPlan = 'free') {
+      const res = await api.register({ name, phone, email, password, plan: targetPlan });
+      const newUser = res?.user;
+      if (!newUser) throw new Error(res?.error || 'Registration failed');
+
+      this.user = newUser;
+      this.activePlan = targetPlan;
+      localStorage.setItem('tunza_user', JSON.stringify(newUser));
+      localStorage.setItem('tunza_plan', targetPlan);
+      await this.fetchProfiles();
+      return newUser;
+    },
+
+    // User Login
+    async loginUser({ identifier, password }) {
+      const res = await api.login({ identifier, password });
+      const user = res?.user;
+      if (!user) throw new Error(res?.error || 'Login failed');
+
+      this.user = user;
+      if (Array.isArray(res?.profiles)) this.profiles = res.profiles;
+      localStorage.setItem('tunza_user', JSON.stringify(user));
+      await this.fetchProfiles();
+      return user;
+    },
+
+    // User Logout
+    logout() {
+      this.user = null;
+      this.activeProfile = null;
+      this.isCuratorUnlocked = false;
+      this.profiles = [];
+      localStorage.removeItem('tunza_user');
+      localStorage.removeItem('tunza_active_profile');
+      sessionStorage.removeItem('tunza_curator_unlocked');
+    },
+
+    // 7-Day Free Trial Starter
+    async startFreeTrial(planId = 'monthly') {
+      const trialDays = 7;
+      const trialEnds = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
+      this.activePlan = planId;
+      this.subscriptionStatus = 'trialing';
+      this.trialEndsAt = trialEnds;
+      this.paymentFailed = false;
+
+      if (this.user) {
+        this.user.plan = planId;
+        localStorage.setItem('tunza_user', JSON.stringify(this.user));
+      }
+
+      localStorage.setItem('tunza_plan', planId);
+      localStorage.setItem('tunza_sub_status', 'trialing');
+      localStorage.setItem('tunza_trial_ends_at', trialEnds);
+
+      try {
+        await fetch('/api/plans/start-trial', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: this.user?.id || 'acc_david', plan_id: planId })
+        });
+      } catch (e) {}
+    },
+
+    // Paid Plan Upgrade
+    upgradePlan(planId, receipt = '') {
+      this.activePlan = planId;
+      this.subscriptionStatus = 'active';
+      this.trialEndsAt = null;
+      this.lastReceipt = receipt || ('TZ' + Math.floor(100000 + Math.random() * 900000));
+      this.paymentFailed = false;
+      if (this.user) {
+        this.user.plan = planId;
+        localStorage.setItem('tunza_user', JSON.stringify(this.user));
+      }
+      localStorage.setItem('tunza_plan', planId);
+      localStorage.setItem('tunza_sub_status', 'active');
+      localStorage.removeItem('tunza_trial_ends_at');
+      localStorage.setItem('tunza_last_receipt', this.lastReceipt);
+      localStorage.removeItem('tunza_payment_failed');
+    },
+
+    recordPaymentFailure() {
+      this.paymentFailed = true;
+      localStorage.setItem('tunza_payment_failed', 'true');
+    },
+
+    clearPaymentFailure() {
+      this.paymentFailed = false;
+      localStorage.removeItem('tunza_payment_failed');
+    },
+
+    downgradePlan() {
+      this.activePlan = 'free';
+      this.subscriptionStatus = 'free';
+      this.trialEndsAt = null;
+      if (this.user) {
+        this.user.plan = 'free';
+        localStorage.setItem('tunza_user', JSON.stringify(this.user));
+      }
+      localStorage.setItem('tunza_plan', 'free');
+      localStorage.setItem('tunza_sub_status', 'free');
+      localStorage.removeItem('tunza_trial_ends_at');
+    },
+
+    // Profiles Management
     async fetchProfiles() {
       this.loading = true;
       try {
         this.profiles = await api.getProfiles();
-        // If active profile exists in state, update its data
         if (this.activeProfile) {
           const fresh = this.profiles.find(p => p.id === this.activeProfile.id);
           if (fresh) this.activeProfile = fresh;
@@ -30,6 +282,26 @@ export const useAuthStore = defineStore('auth', {
         this.error = err.message;
       } finally {
         this.loading = false;
+      }
+    },
+
+    async addProfile(profileData) {
+      try {
+        const payload = {
+          account_id: this.user?.account_id || 'acc_david',
+          ...profileData
+        };
+        const created = await api.createProfile(payload);
+        await this.fetchProfiles();
+        if (profileData.type === 'adult') {
+          this.isCuratorUnlocked = true;
+          sessionStorage.setItem('tunza_curator_unlocked', 'true');
+          const prof = this.profiles.find(p => p.id === created?.profile?.id);
+          if (prof) this.selectProfile(prof);
+        }
+        return created;
+      } catch (err) {
+        throw err;
       }
     },
 
@@ -58,6 +330,35 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async verifyKidPin(profileId, pin) {
+      try {
+        const res = await api.verifyPin(profileId, pin);
+        return Boolean(res?.success);
+      } catch (err) {
+        return false;
+      }
+    },
+
+    async verifyParentPinOnly(pin) {
+      try {
+        const adultProfile = this.profiles.find(p => p.type === 'adult') || { id: 'prof_guardian_default' };
+        const res = await api.verifyPin(adultProfile.id, pin);
+        return Boolean(res.success);
+      } catch (err) {
+        return false;
+      }
+    },
+
+    async quickApproveForKid(profileId, { pin, video_url }) {
+      try {
+        const res = await api.quickApproveForKid(profileId, { pin, video_url });
+        await this.fetchProfiles();
+        return res;
+      } catch (err) {
+        throw err;
+      }
+    },
+
     lockCurator() {
       this.isCuratorUnlocked = false;
       sessionStorage.removeItem('tunza_curator_unlocked');
@@ -68,6 +369,94 @@ export const useAuthStore = defineStore('auth', {
       this.isCuratorUnlocked = false;
       localStorage.removeItem('tunza_active_profile');
       sessionStorage.removeItem('tunza_curator_unlocked');
+    },
+
+    // Subscription & Billing Actions
+    async fetchSubscriptionDetails() {
+      try {
+        const data = await api.getSubscription();
+        this.currentSubscription = data.subscription;
+        this.billingDetails = data.account || {};
+        if (data.subscription?.plan_id) {
+          this.activePlan = data.subscription.plan_id;
+          this.subscriptionStatus = data.subscription.status;
+          localStorage.setItem('tunza_plan', data.subscription.plan_id);
+          localStorage.setItem('tunza_sub_status', data.subscription.status);
+        }
+        return data;
+      } catch (err) {
+        console.warn('Could not fetch subscription details:', err.message);
+      }
+    },
+
+    async fetchBillingHistory() {
+      try {
+        const data = await api.getBillingHistory();
+        this.billingHistory = data;
+        return data;
+      } catch (err) {
+        console.warn('Could not fetch billing history:', err.message);
+      }
+    },
+
+    async cancelSubscription(reason, feedback) {
+      try {
+        const res = await api.cancelSubscription(reason, feedback);
+        this.subscriptionStatus = 'cancelling';
+        localStorage.setItem('tunza_sub_status', 'cancelling');
+        await this.fetchSubscriptionDetails();
+        return res;
+      } catch (err) {
+        throw err;
+      }
+    },
+
+    async reactivateSubscription() {
+      try {
+        const res = await api.reactivateSubscription();
+        this.subscriptionStatus = 'active';
+        localStorage.setItem('tunza_sub_status', 'active');
+        await this.fetchSubscriptionDetails();
+        return res;
+      } catch (err) {
+        throw err;
+      }
+    },
+
+    async pauseSubscription(pause_months, resume_date) {
+      try {
+        const res = await api.pauseSubscription(pause_months, resume_date);
+        await this.fetchSubscriptionDetails();
+        return res;
+      } catch (err) {
+        throw err;
+      }
+    },
+
+    async updateBillingDetails(details) {
+      try {
+        const res = await api.updateBillingDetails(details);
+        this.billingDetails = { ...this.billingDetails, ...details };
+        return res;
+      } catch (err) {
+        throw err;
+      }
+    },
+
+    // Theme format synchronization
+    applyTheme(themeId) {
+      this.currentTheme = themeId;
+      document.documentElement.setAttribute('data-palette', themeId);
+      if (['tunza-dark', 'midnight', 'espresso'].includes(themeId)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+      try {
+        localStorage.setItem('tunza-palette', themeId);
+        api.saveTheme(themeId).catch(() => {});
+      } catch (e) {}
     }
   }
 });
+

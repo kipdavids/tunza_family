@@ -70,12 +70,39 @@ function setStorage(key, val) {
   });
 }
 
+async function loadPools() {
+  const serverUrl = (await getStorage('tunza_server_url', 'http://localhost:4100')).replace(/\/$/, '');
+  const token = await getStorage('tunza_api_token', '');
+  if (!token) return;
+  try {
+    const resp = await fetch(`${serverUrl}/api/pools`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!resp.ok) return;
+    const pools = await resp.json();
+    if (!Array.isArray(pools) || pools.length === 0) return;
+    const current = poolSelect.value;
+    poolSelect.innerHTML = '';
+    pools.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name || p.id;
+      poolSelect.appendChild(opt);
+    });
+    if ([...poolSelect.options].some(o => o.value === current)) poolSelect.value = current;
+  } catch (e) {
+    // Keep static fallback options
+  }
+}
+
 async function init() {
   const savedUrl = await getStorage('tunza_server_url', 'http://localhost:4100');
   const savedToken = await getStorage('tunza_api_token', 'tunza_ext_dev_token_123');
 
   serverUrlInput.value = savedUrl;
   apiTokenInput.value = savedToken;
+
+  await loadPools();
 
   // Detect active tab
   if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
@@ -140,6 +167,8 @@ btnSaveSettings.addEventListener('click', async () => {
 
   await setStorage('tunza_server_url', urlVal);
   await setStorage('tunza_api_token', tokenVal);
+
+  await loadPools();
 
   settingsStatus.className = 'status-msg status-success';
   settingsStatus.textContent = '✅ Settings saved successfully!';

@@ -1,17 +1,26 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const { db } = require('../db');
 
+function getAccountId(req) {
+  return req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || 'acc_david';
+}
+
 // GET /api/auth/tokens - list active extension / API tokens
 router.get('/', async (req, res) => {
   try {
-    const result = await db.execute(`
-      SELECT t.id, t.name, t.token, t.last_used_at, t.created_at, p.name AS profile_name
-      FROM api_tokens t
-      LEFT JOIN profiles p ON t.profile_id = p.id
-      ORDER BY t.created_at DESC
-    `);
+    const accountId = getAccountId(req);
+    const result = await db.execute({
+      sql: `
+        SELECT t.id, t.name, t.token, t.last_used_at, t.created_at, p.name AS profile_name
+        FROM api_tokens t
+        LEFT JOIN profiles p ON t.profile_id = p.id
+        WHERE t.account_id = ?
+        ORDER BY t.created_at DESC
+      `,
+      args: [accountId]
+    });
     res.json(result.rows);
   } catch (err) {
     console.error('Error fetching tokens:', err);
@@ -19,16 +28,34 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/auth/token - issue long-lived token (specified in §6)
+// POST /api/auth/token - issue long-lived token (specified in Â§6)
 router.post('/', async (req, res) => {
   try {
-    const { name = 'Desktop Extension', profile_id = 'prof_david' } = req.body;
+    const accountId = getAccountId(req);
+    const { name = 'Desktop Extension', profile_id } = req.body || {};
     const rawToken = 'tunza_ext_' + crypto.randomBytes(24).toString('hex');
     const tokenId = 'tok_' + Date.now();
 
+    let profileId = profile_id || null;
+    if (profileId) {
+      const own = await db.execute({
+        sql: `SELECT id FROM profiles WHERE id = ? AND account_id = ?`,
+        args: [profileId, accountId]
+      });
+      if (own.rows.length === 0) {
+        return res.status(400).json({ error: 'Invalid profile for this account' });
+      }
+    } else {
+      const fallback = await db.execute({
+        sql: `SELECT id FROM profiles WHERE account_id = ? AND type = 'adult' ORDER BY created_at ASC LIMIT 1`,
+        args: [accountId]
+      });
+      profileId = fallback.rows[0]?.id || null;
+    }
+
     await db.execute({
       sql: `INSERT INTO api_tokens (id, account_id, profile_id, token, name) VALUES (?, ?, ?, ?, ?)`,
-      args: [tokenId, 'acc_household_1', profile_id, rawToken, name]
+      args: [tokenId, accountId, profileId, rawToken, name]
     });
 
     res.status(201).json({
@@ -46,11 +73,15 @@ router.post('/', async (req, res) => {
 // DELETE /api/auth/tokens/:id - revoke token
 router.delete('/:id', async (req, res) => {
   try {
+    const accountId = getAccountId(req);
     const { id } = req.params;
-    await db.execute({
-      sql: `DELETE FROM api_tokens WHERE id = ?`,
-      args: [id]
+    const result = await db.execute({
+      sql: `DELETE FROM api_tokens WHERE id = ? AND account_id = ?`,
+      args: [id, accountId]
     });
+    if (Number(result.rowsAffected || 0) === 0) {
+      return res.status(404).json({ error: 'Token not found' });
+    }
     res.json({ message: 'Token revoked successfully' });
   } catch (err) {
     console.error('Error revoking token:', err);
@@ -59,3 +90,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
+

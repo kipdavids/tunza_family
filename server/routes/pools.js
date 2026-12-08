@@ -1,17 +1,22 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 
 // GET /api/pools
 router.get('/', async (req, res) => {
   try {
-    const poolsRes = await db.execute(`
-      SELECT p.*, COUNT(vp.video_id) AS video_count
-      FROM pools p
-      LEFT JOIN video_pools vp ON p.id = vp.pool_id
-      GROUP BY p.id
-      ORDER BY p.is_shared DESC, p.created_at ASC
-    `);
+    const accountId = req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+    const poolsRes = await db.execute({
+      sql: `
+        SELECT p.*, COUNT(vp.video_id) AS video_count
+        FROM pools p
+        LEFT JOIN video_pools vp ON p.id = vp.pool_id
+        WHERE p.account_id = ?
+        GROUP BY p.id
+        ORDER BY p.is_shared DESC, p.created_at ASC
+      `,
+      args: [accountId]
+    });
 
     const pools = [];
     for (const pool of poolsRes.rows) {
@@ -41,7 +46,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/pools/:id/videos - playlist endpoint specified in §6
+// GET /api/pools/:id/videos - playlist endpoint specified in Â§6
 router.get('/:id/videos', async (req, res) => {
   try {
     const { id } = req.params;
@@ -82,18 +87,25 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Pool name is required' });
     }
 
+    const accountId = req.headers['x-account-id'] || req.body.account_id || 'acc_david';
     const poolId = 'pool_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
 
     await db.execute({
       sql: `INSERT INTO pools (id, account_id, name, description, is_shared, is_personal) VALUES (?, ?, ?, ?, ?, ?)`,
-      args: [poolId, 'acc_household_1', name, description, is_shared ? 1 : 0, 0]
+      args: [poolId, accountId, name, description, is_shared ? 1 : 0, 0]
     });
 
     for (const profileId of assigned_profile_ids) {
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
-        args: [profileId, poolId]
+      const profCheck = await db.execute({
+        sql: `SELECT id FROM profiles WHERE id = ?`,
+        args: [profileId]
       });
+      if (profCheck.rows.length > 0) {
+        await db.execute({
+          sql: `INSERT OR REPLACE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
+          args: [profileId, poolId]
+        });
+      }
     }
 
     res.status(201).json({
@@ -125,10 +137,16 @@ router.put('/:id', async (req, res) => {
         args: [id]
       });
       for (const profileId of assigned_profile_ids) {
-        await db.execute({
-          sql: `INSERT OR REPLACE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
-          args: [profileId, id]
+        const profCheck = await db.execute({
+          sql: `SELECT id FROM profiles WHERE id = ?`,
+          args: [profileId]
         });
+        if (profCheck.rows.length > 0) {
+          await db.execute({
+            sql: `INSERT OR REPLACE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
+            args: [profileId, id]
+          });
+        }
       }
     }
 
@@ -159,3 +177,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
+

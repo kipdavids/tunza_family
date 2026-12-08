@@ -7,9 +7,18 @@ const { initDb } = require('./db');
 
 const videosRouter = require('./routes/videos');
 const poolsRouter = require('./routes/pools');
+const authRouter = require('./routes/auth');
 const profilesRouter = require('./routes/profiles');
 const tokensRouter = require('./routes/tokens');
 const metadataRouter = require('./routes/metadata');
+const plansRouter = require('./routes/plans');
+const mpesaRouter = require('./routes/mpesa');
+const shareRouter = require('./routes/share');
+const billingRouter = require('./routes/billing');
+const adminRouter = require('./routes/admin');
+const accountRouter = require('./routes/account');
+const categoriesRouter = require('./routes/categories');
+const safetyRouter = require('./routes/safety');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -18,11 +27,23 @@ const PORT = process.env.PORT || 4100;
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-profile-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-profile-id', 'x-account-id', 'x-admin-key', 'x-user-id']
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => {
+  if (req.body !== undefined) return next();
+  express.json()(req, res, (err) => {
+    if (err) return next();
+    next();
+  });
+});
+app.use((req, res, next) => {
+  if (req.body !== undefined && typeof req.body === 'object') return next();
+  express.urlencoded({ extended: true })(req, res, (err) => {
+    if (err) return next();
+    next();
+  });
+});
 
 // Healthcheck endpoints
 const healthHandler = (req, res) => {
@@ -41,9 +62,18 @@ const mountRoutes = (prefix) => {
   app.use(`${prefix}/videos`, videosRouter);
   app.use(`${prefix}/pools`, poolsRouter);
   app.use(`${prefix}/profiles`, profilesRouter);
+  app.use(`${prefix}/categories`, categoriesRouter);
   app.use(`${prefix}/auth/tokens`, tokensRouter);
   app.use(`${prefix}/auth/token`, tokensRouter);
+  app.use(`${prefix}/auth`, authRouter);
   app.use(`${prefix}/metadata`, metadataRouter);
+  app.use(`${prefix}/plans`, plansRouter);
+  app.use(`${prefix}/mpesa`, mpesaRouter);
+  app.use(`${prefix}/share`, shareRouter);
+  app.use(`${prefix}/billing`, billingRouter);
+  app.use(`${prefix}/admin`, adminRouter);
+  app.use(`${prefix}/account`, accountRouter);
+  app.use(`${prefix}/safety`, safetyRouter);
 };
 
 mountRoutes('/api');
@@ -96,17 +126,28 @@ app.use((err, req, res, next) => {
 });
 
 // Initialize DB and start listening
-initDb().then(() => {
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`=======================================================`);
-    console.log(`🎬 TUNZA — Family Video Curation Platform`);
-    console.log(`📡 Backend running on port ${PORT}`);
-    console.log(`🌐 Local Root:   http://localhost:${PORT}`);
-    console.log(`🌐 Subpath URL:  http://localhost:${PORT}/tunza`);
-    console.log(`🔌 Healthcheck:  http://localhost:${PORT}/api/health`);
-    console.log(`=======================================================`);
+let dbReady;
+async function ensureDb() {
+  if (!dbReady) dbReady = initDb();
+  return dbReady;
+}
+
+if (require.main === module) {
+  ensureDb().then(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`=======================================================`);
+      console.log(`🎬 TUNZA — Family Video Curation Platform`);
+      console.log(`📡 Backend running on port ${PORT}`);
+      console.log(`🌐 Local Root:   http://localhost:${PORT}`);
+      console.log(`🌐 Subpath URL:  http://localhost:${PORT}/tunza`);
+      console.log(`🔌 Healthcheck:  http://localhost:${PORT}/api/health`);
+      console.log(`=======================================================`);
+    });
+  }).catch(err => {
+    console.error('Failed to initialize database:', err);
+    process.exit(1);
   });
-}).catch(err => {
-  console.error('Failed to initialize database:', err);
-  process.exit(1);
-});
+}
+
+module.exports = app;
+module.exports.ensureDb = ensureDb;

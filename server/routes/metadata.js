@@ -1,5 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const {
+  isFacebookUrl,
+  extractFacebookId,
+  fetchFacebookMetadata
+} = require('../lib/facebook');
 
 // Helper to extract video ID and platform from URL
 function detectPlatform(url) {
@@ -24,6 +29,14 @@ function detectPlatform(url) {
   const tiktokMatch = trimmed.match(/tiktok\.com\/(?:@[^\/]+\/video\/|v\/)(\d+)/i);
   if (tiktokMatch) {
     return { platform: 'tiktok', id: tiktokMatch[1] };
+  }
+
+  // Facebook reel / video / watch
+  if (isFacebookUrl(trimmed)) {
+    const fbId = extractFacebookId(trimmed);
+    if (fbId) {
+      return { platform: 'facebook', id: fbId };
+    }
   }
 
   return { platform: 'generic', id: trimmed };
@@ -103,6 +116,17 @@ router.get('/', async (req, res) => {
           source_url: url
         });
       }
+    }
+
+    // Facebook: no oEmbed, harvest public og: tags
+    if (detected.platform === 'facebook') {
+      const meta = await fetchFacebookMetadata(url, detected.id);
+      return res.json({
+        ...meta,
+        title: meta.title || 'Facebook Video',
+        author: meta.author || 'Facebook',
+        source_url: meta.source_url || url
+      });
     }
 
     // Generic fallback

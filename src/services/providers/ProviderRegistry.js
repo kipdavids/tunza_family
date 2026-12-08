@@ -1,6 +1,7 @@
 import { YouTubeProvider } from './YouTubeProvider';
 import { VimeoProvider } from './VimeoProvider';
 import { TikTokProvider } from './TikTokProvider';
+import { FacebookProvider } from './FacebookProvider';
 
 class GenericProvider {
   name = 'generic';
@@ -25,6 +26,7 @@ export class ProviderRegistry {
       new YouTubeProvider(),
       new VimeoProvider(),
       new TikTokProvider(),
+      new FacebookProvider(),
       new GenericProvider()
     ];
   }
