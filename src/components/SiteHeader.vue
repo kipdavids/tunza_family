@@ -9,10 +9,11 @@
       </router-link>
 
       <nav class="nav-links" aria-label="Main navigation">
-        <router-link :to="{ path: '/', hash: '#how' }">How it works</router-link>
-        <router-link :to="{ path: '/', hash: '#why' }">Why Tunza</router-link>
-        <router-link :to="{ path: '/', hash: '#compare' }">Compare</router-link>
-        <router-link :to="{ path: '/', hash: '#faq' }">FAQ</router-link>
+        <router-link to="/about">About</router-link>
+        <router-link :to="{ path: '/about', hash: '#how' }">How it works</router-link>
+        <router-link :to="{ path: '/about', hash: '#why' }">Why Tunza</router-link>
+        <router-link :to="{ path: '/about', hash: '#compare' }">Compare</router-link>
+        <router-link :to="{ path: '/about', hash: '#faq' }">FAQ</router-link>
       </nav>
 
       <div class="nav-actions">
@@ -30,10 +31,11 @@
 
     <div id="site-mobile-menu" class="mobile-menu" popover @toggle="menuOpen = $event.newState === 'open'">
       <router-link to="/" @click="closeMenu">Home</router-link>
-      <router-link :to="{ path: '/', hash: '#how' }" @click="closeMenu">How it works</router-link>
-      <router-link :to="{ path: '/', hash: '#why' }" @click="closeMenu">Why Tunza</router-link>
-      <router-link :to="{ path: '/', hash: '#compare' }" @click="closeMenu">Compare</router-link>
-      <router-link :to="{ path: '/', hash: '#faq' }" @click="closeMenu">FAQ</router-link>
+      <router-link to="/about" @click="closeMenu">About</router-link>
+      <router-link :to="{ path: '/about', hash: '#how' }" @click="closeMenu">How it works</router-link>
+      <router-link :to="{ path: '/about', hash: '#why' }" @click="closeMenu">Why Tunza</router-link>
+      <router-link :to="{ path: '/about', hash: '#compare' }" @click="closeMenu">Compare</router-link>
+      <router-link :to="{ path: '/about', hash: '#faq' }" @click="closeMenu">FAQ</router-link>
       <router-link to="/simulation" class="mobile-see-app" @click="closeMenu">See the app</router-link>
       <router-link to="/auth?mode=login" class="mobile-sign-in" @click="closeMenu">Sign in</router-link>
     </div>

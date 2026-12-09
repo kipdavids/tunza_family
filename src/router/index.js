@@ -47,7 +47,8 @@ const routes = [
     component: KidsAppView
   },
   {
-    path: '/welcome',
+    path: '/about',
+    alias: '/welcome',
     name: 'landing',
     component: LandingView
   },
