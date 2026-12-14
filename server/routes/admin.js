@@ -1,12 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const { db } = require('../db');
 
 // Admin authorization middleware
 async function requireAdmin(req, res, next) {
   try {
     const adminKey = req.headers['x-admin-key'];
-    const userId = req.headers['x-user-id'];
 
     // Explicit server-side secret only.
     const secret = process.env.ADMIN_SECRET;
@@ -14,12 +14,11 @@ async function requireAdmin(req, res, next) {
       return next();
     }
 
-    // Optional DB-backed admin identity. This is still header-based until
-    // real session auth exists, so only allow explicitly flagged admins.
-    if (userId) {
+    // Account identity must come from the resolved signed-in parent session.
+    if (req.session?.account_id && req.session.role === 'parent') {
       const userRes = await db.execute({
-        sql: `SELECT is_admin FROM users WHERE id = ?`,
-        args: [String(userId)]
+        sql: `SELECT is_admin FROM users WHERE account_id = ? AND is_admin = 1 LIMIT 1`,
+        args: [req.session.account_id]
       });
       const row = userRes.rows[0];
       if (row && Number(row.is_admin) === 1) {
@@ -35,6 +34,70 @@ async function requireAdmin(req, res, next) {
 }
 
 router.use(requireAdmin);
+
+// Search client login accounts without exposing credential hashes.
+router.get('/users', async (req, res) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    const result = await db.execute({
+      sql: `SELECT u.id, u.account_id, u.name, u.email, u.phone, u.provider, u.created_at,
+                   a.household_name, a.status AS account_status
+            FROM users u
+            LEFT JOIN accounts a ON a.id = u.account_id
+            WHERE u.id != 'usr_admin_default'
+              AND (? = '' OR u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR a.household_name LIKE ?)
+            ORDER BY u.created_at DESC
+            LIMIT 200`,
+      args: [search, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`]
+    });
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error searching admin users:', err);
+    res.status(500).json({ error: 'Could not load client logins.' });
+  }
+});
+
+// Issue a single-use password-reset link. The admin never sees or sets a client's password.
+router.post('/users/:userId/reset-link', async (req, res) => {
+  try {
+    const userResult = await db.execute({
+      sql: `SELECT id, account_id, email, name FROM users WHERE id = ?`,
+      args: [req.params.userId]
+    });
+    const user = userResult.rows[0];
+    if (!user) return res.status(404).json({ error: 'Client login not found.' });
+    if (!user.email) return res.status(400).json({ error: 'This login has no email address for password recovery.' });
+
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const resetId = `pwreset_${crypto.randomUUID()}`;
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    await db.execute({
+      sql: `UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL`,
+      args: [user.id]
+    });
+    await db.execute({
+      sql: `INSERT INTO password_reset_tokens (id, user_id, account_id, token_hash, expires_at) VALUES (?, ?, ?, ?, ?)`,
+      args: [resetId, user.id, user.account_id, tokenHash, expiresAt]
+    });
+    await db.execute({
+      sql: `INSERT INTO admin_audit_logs (id, admin_user_id, target_account_id, action, details)
+            VALUES (?, 'admin_owner', ?, 'issue_password_reset', ?)`,
+      args: [`log_${crypto.randomUUID()}`, user.account_id, JSON.stringify({ user_id: user.id, email: user.email, expires_at: expiresAt })]
+    });
+
+    res.json({
+      success: true,
+      token: rawToken,
+      expires_at: expiresAt,
+      user: { id: user.id, name: user.name, email: user.email }
+    });
+  } catch (err) {
+    console.error('Error issuing password reset:', err);
+    res.status(500).json({ error: 'Could not create a password reset link.' });
+  }
+});
 
 // GET /api/admin/metrics - Global business & subscription metrics
 router.get('/metrics', async (req, res) => {

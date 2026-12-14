@@ -5,6 +5,7 @@ const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { initDb } = require('./db');
 const { resolveSession, tokenFromRequest } = require('./lib/session');
+const { rateLimit } = require('./lib/rateLimit');
 
 const videosRouter = require('./routes/videos');
 const poolsRouter = require('./routes/pools');
@@ -24,11 +25,47 @@ const safetyRouter = require('./routes/safety');
 const app = express();
 const PORT = process.env.PORT || 4100;
 
+// Behind Vercel / cPanel proxies, so req.ip and req.protocol are meaningful.
+app.set('trust proxy', 1);
+
+// Baseline security headers (Vercel also sets these in vercel.json).
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+      "media-src 'self' https:",
+      "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com https://web.facebook.com https://www.tiktok.com",
+      "connect-src 'self' https:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'"
+    ].join('; ')
+  );
+  if (req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// Brake on credential and payment endpoints (per IP, 40 requests / 15 min).
+const credentialLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40 });
+
+
 // Enable CORS for frontend development & browser extension
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-profile-id', 'x-account-id', 'x-admin-key', 'x-user-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key']
 }));
 
 app.use((req, res, next) => {
@@ -46,11 +83,24 @@ app.use((req, res, next) => {
   });
 });
 
+// Brake on credential and payment endpoints, after CORS/body parsing so
+// throttled responses keep their normal headers.
+app.use((req, res, next) => {
+  const p = String(req.path || '');
+  const sensitive = /^\/(?:tunza\/)?api\/(?:auth\/(?:login|register|reset-password|complete-password-reset)|profiles\/(?:kid-login|verify-pin|verify-parent-pin)|mpesa\/stkpush)\/?$/.test(p);
+  if (sensitive) return credentialLimiter(req, res, next);
+  next();
+});
+
 // Resolve the device session (parent or kid) before any route runs. A valid
 // session is authoritative: its account/profile override client-supplied
 // headers, so a browser cannot reach another household by editing a header.
 app.use(async (req, res, next) => {
   try {
+    // Never treat browser supplied account/profile identifiers as credentials.
+    delete req.headers['x-account-id'];
+    delete req.headers['x-profile-id'];
+    delete req.headers['x-user-id'];
     const token = tokenFromRequest(req);
     if (token) {
       const session = await resolveSession(token);

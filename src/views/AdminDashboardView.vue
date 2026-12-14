@@ -100,6 +100,18 @@
         </button>
 
         <button
+          @click="activeTab = 'support'; loadAdminUsers()"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition',
+            activeTab === 'support'
+              ? 'bg-[#1d8f76] text-white shadow-md shadow-[#1d8f76]/30'
+              : 'text-[#8fb0a3] hover:text-white hover:bg-[#123528]/60'
+          ]"
+        >
+          🛟 Client Support ({{ adminUsers.length }})
+        </button>
+
+        <button
           @click="activeTab = 'transactions'"
           :class="[
             'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition',
@@ -247,6 +259,33 @@
         </div>
       </div>
 
+      <!-- TAB: CLIENT LOGIN SUPPORT -->
+      <div v-else-if="activeTab === 'support'" class="space-y-4">
+        <div class="rounded-2xl border border-[#123528] bg-[#0a241c] p-4 space-y-2">
+          <h2 class="text-sm font-bold text-white">Client login support</h2>
+          <p class="text-xs text-[#8fb0a3]">Create a one-time reset link for a parent login. It expires after one hour; the client chooses their own password.</p>
+          <input v-model="supportSearch" @input="loadAdminUsers" type="search" placeholder="Search name, email, phone, or household" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2 text-xs text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]" />
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-[#123528] bg-[#0a241c]">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#061a14]/80 text-[#8fb0a3] border-b border-[#123528]"><tr>
+              <th class="p-4">Parent login</th><th class="p-4">Household</th><th class="p-4">Account status</th><th class="p-4">Joined</th><th class="p-4 text-right">Support</th>
+            </tr></thead>
+            <tbody class="divide-y divide-[#123528]/80">
+              <tr v-for="user in adminUsers" :key="user.id" class="hover:bg-[#123528]/40 transition">
+                <td class="p-4"><p class="font-bold text-white">{{ user.name }}</p><p class="text-[#8fb0a3]">{{ user.email || user.phone || 'No login contact' }}</p></td>
+                <td class="p-4 text-[#bfd4cc]">{{ user.household_name || user.account_id }}</td>
+                <td class="p-4"><span :class="user.account_status === 'suspended' ? 'text-rose-300' : 'text-emerald-300'">{{ user.account_status || 'active' }}</span></td>
+                <td class="p-4 text-[#8fb0a3]">{{ formatDate(user.created_at) }}</td>
+                <td class="p-4 text-right"><button @click="issuePasswordReset(user)" :disabled="resetBusyUserId === user.id || !user.email" class="rounded-lg bg-[#1d8f76]/30 px-3 py-1.5 font-semibold text-[#86d9c7] hover:bg-[#1d8f76] hover:text-white disabled:opacity-40">{{ resetBusyUserId === user.id ? 'Creating…' : 'Reset login' }}</button></td>
+              </tr>
+              <tr v-if="adminUsers.length === 0"><td colspan="5" class="p-8 text-center text-[#8fb0a3]">No client logins found.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="supportError" role="alert" class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">{{ supportError }}</p>
+      </div>
+
       <!-- TAB 2: M-PESA TRANSACTIONS STREAM -->
       <div v-else-if="activeTab === 'transactions'" class="space-y-4">
         <div class="overflow-x-auto rounded-2xl border border-[#123528] bg-[#0a241c]">
@@ -329,6 +368,19 @@
 
     </main>
 
+    <!-- ONE-TIME PASSWORD RESET LINK -->
+    <div v-if="resetLinkModal.isOpen" class="fixed inset-0 z-[60] grid place-items-center bg-black/80 p-4" @click.self="closeResetLink">
+      <section class="w-full max-w-lg space-y-4 rounded-3xl border border-[#123528] bg-[#0a241c] p-6 text-[#edf5f1] shadow-2xl">
+        <div>
+          <h3 class="text-base font-bold text-white">Reset link for {{ resetLinkModal.user?.name }}</h3>
+          <p class="mt-1 text-xs text-[#8fb0a3]">Send this link to {{ resetLinkModal.user?.email }} through your trusted support channel. It expires at {{ new Date(resetLinkModal.expiresAt).toLocaleString() }} and works once.</p>
+        </div>
+        <input readonly :value="resetLinkModal.url" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2.5 text-xs text-white" />
+        <p v-if="resetLinkCopied" role="status" class="text-xs text-emerald-300">Link copied. It will no longer be shown after this window closes.</p>
+        <div class="flex justify-end gap-2"><button @click="closeResetLink" class="rounded-xl px-3 py-2 text-xs text-[#8fb0a3] hover:text-white">Close</button><button @click="copyResetLink" class="rounded-xl bg-[#1d8f76] px-4 py-2 text-xs font-bold text-white">Copy reset link</button></div>
+      </section>
+    </div>
+
     <!-- ADMIN SUBSCRIPTION OVERRIDE MODAL -->
     <div v-if="overrideModal.isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" @click.self="overrideModal.isOpen = false">
       <div class="bg-[#0a241c] border border-[#123528] rounded-3xl max-w-md w-full p-6 shadow-2xl text-[#edf5f1] space-y-4">
@@ -409,6 +461,12 @@ const selectedStatusFilter = ref('all');
 
 const metrics = ref({});
 const accounts = ref([]);
+const adminUsers = ref([]);
+const supportSearch = ref('');
+const supportError = ref('');
+const resetBusyUserId = ref('');
+const resetLinkCopied = ref(false);
+const resetLinkModal = ref({ isOpen: false, user: null, url: '', expiresAt: '' });
 const transactions = ref([]);
 const cancellations = ref([]);
 
@@ -429,6 +487,7 @@ async function refreshData() {
   await Promise.all([
     loadMetrics(),
     loadAccounts(),
+    loadAdminUsers(),
     loadTransactions(),
     loadCancellations()
   ]);
@@ -454,6 +513,50 @@ async function loadAccounts() {
   } catch (err) {
     console.error('Error loading admin accounts:', err);
   }
+}
+
+async function loadAdminUsers() {
+  try {
+    supportError.value = '';
+    adminUsers.value = await api.getAdminUsers(supportSearch.value);
+  } catch (err) {
+    supportError.value = err.message || 'Could not load client logins.';
+  }
+}
+
+async function issuePasswordReset(user) {
+  if (!user?.email || resetBusyUserId.value) return;
+  resetBusyUserId.value = user.id;
+  supportError.value = '';
+  try {
+    const result = await api.createAdminPasswordReset(user.id);
+    const appBasePath = window.location.pathname.toLowerCase().includes('/tunza') ? '/tunza/' : '/';
+    resetLinkModal.value = {
+      isOpen: true,
+      user: result.user || user,
+      url: `${window.location.origin}${appBasePath}#/reset-password?token=${encodeURIComponent(result.token)}`,
+      expiresAt: result.expires_at
+    };
+    resetLinkCopied.value = false;
+  } catch (err) {
+    supportError.value = err.message || 'Could not create a reset link.';
+  } finally {
+    resetBusyUserId.value = '';
+  }
+}
+
+async function copyResetLink() {
+  try {
+    await navigator.clipboard.writeText(resetLinkModal.value.url);
+    resetLinkCopied.value = true;
+  } catch (_) {
+    supportError.value = 'Clipboard access was blocked. Select and copy the reset link manually.';
+  }
+}
+
+function closeResetLink() {
+  resetLinkModal.value = { isOpen: false, user: null, url: '', expiresAt: '' };
+  resetLinkCopied.value = false;
 }
 
 async function loadTransactions() {

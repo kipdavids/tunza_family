@@ -1,11 +1,22 @@
 ﻿import { defineStore } from 'pinia';
 import { api, session } from '../services/api';
 
+function clearAccountStorage() {
+  const keep = new Set(['tunza_saved_accounts', 'tunza-palette']);
+  for (const storage of [localStorage, sessionStorage]) {
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const key = storage.key(i);
+      if (key?.startsWith('tunza_') && !keep.has(key)) storage.removeItem(key);
+    }
+  }
+  session.clear();
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     // User Account State
     user: JSON.parse(localStorage.getItem('tunza_user') || sessionStorage.getItem('tunza_user') || 'null'),
-    isAdmin: localStorage.getItem('tunza_is_admin') === 'true' || false,
+    isAdmin: false,
     activePlan: localStorage.getItem('tunza_plan') || 'free', // 'free' | 'monthly' | 'annual' | 'annual_limited'
     subscriptionStatus: localStorage.getItem('tunza_sub_status') || 'free', // 'trialing' | 'active' | 'cancelling' | 'free' | 'expired'
     trialEndsAt: localStorage.getItem('tunza_trial_ends_at') || null,
@@ -67,7 +78,7 @@ export const useAuthStore = defineStore('auth', {
     isPrimaryOwner: (state) => state.activeProfile?.role === 'primary_owner' || (!state.activeProfile?.role && state.activeProfile?.type === 'adult'),
     isSecondaryGuardian: (state) => state.activeProfile?.type === 'adult' && state.activeProfile?.role === 'secondary_guardian',
     isCancelling: (state) => state.subscriptionStatus === 'cancelling' || Boolean(state.currentSubscription?.is_cancelling),
-    canAccessAdmin: (state) => state.isAdmin || state.user?.is_admin === 1 || state.user?.email?.includes('david') || localStorage.getItem('tunza_is_admin') === 'true',
+    canAccessAdmin: (state) => Number(state.user?.is_admin) === 1,
     activeAgeBand: (state) => state.activeProfile?.age_band || 'all',
 
     // Tariff limits
@@ -151,18 +162,27 @@ export const useAuthStore = defineStore('auth', {
     },
 
     // User Registration
-    async registerUser({ name, phone, email, pin }, targetPlan = 'free', remember = true) {
-      const res = await api.register({ name, phone, email, pin, plan: targetPlan });
+    async registerUser({ name, phone, email, password }, targetPlan = 'free', remember = true) {
+      const res = await api.register({ name, phone, email, password, plan: targetPlan });
       const newUser = res?.user;
       if (!newUser) throw new Error(res?.error || 'Registration failed');
 
+      clearAccountStorage();
+      this.activeProfile = null;
+      this.profiles = [];
+      this.isCuratorUnlocked = false;
       if (res.session_token) session.save(res.session_token, remember);
       if (remember) this.rememberAccount(newUser);
       this.user = newUser;
+      this.isAdmin = Number(newUser.is_admin) === 1;
       this.activePlan = targetPlan;
       this.persistUser(newUser, remember);
       localStorage.setItem('tunza_plan', targetPlan);
       await this.fetchProfiles(newUser.account_id);
+      const owner = this.profiles.find(profile => profile.type === 'adult' && profile.role === 'primary_owner') || this.profiles.find(profile => profile.type === 'adult');
+      if (owner) this.selectProfile(owner);
+      this.isCuratorUnlocked = true;
+      sessionStorage.setItem('tunza_curator_unlocked', 'true');
       return newUser;
     },
 
@@ -172,28 +192,39 @@ export const useAuthStore = defineStore('auth', {
       const user = res?.user;
       if (!user) throw new Error(res?.error || 'Login failed');
 
+      clearAccountStorage();
+      this.activeProfile = null;
+      this.profiles = [];
+      this.isCuratorUnlocked = false;
       if (res.session_token) session.save(res.session_token, remember);
       if (remember) this.rememberAccount(user);
       this.user = user;
+      this.isAdmin = Number(user.is_admin) === 1;
+      this.closeAuthWizard();
       if (Array.isArray(res?.profiles)) this.profiles = res.profiles;
       this.persistUser(user, remember);
       await this.fetchProfiles(user.account_id);
+      const owner = this.profiles.find(profile => profile.type === 'adult' && profile.role === 'primary_owner') || this.profiles.find(profile => profile.type === 'adult');
+      if (owner) this.selectProfile(owner);
+      this.isCuratorUnlocked = true;
+      sessionStorage.setItem('tunza_curator_unlocked', 'true');
       return user;
     },
 
     // User Logout
     logout() {
       api.logout().catch(() => {});
-      session.clear();
+      clearAccountStorage();
       this.clearKidSession();
       this.user = null;
+      this.isAdmin = false;
       this.activeProfile = null;
       this.isCuratorUnlocked = false;
       this.profiles = [];
-      localStorage.removeItem('tunza_user');
-      sessionStorage.removeItem('tunza_user');
-      localStorage.removeItem('tunza_active_profile');
-      sessionStorage.removeItem('tunza_curator_unlocked');
+      this.activePlan = 'free';
+      this.subscriptionStatus = 'free';
+      this.currentSubscription = null;
+      this.billingHistory = { invoices: [], transactions: [] };
     },
 
     // Kid device session (persists across PWA launches for up to 180 days)
@@ -253,11 +284,7 @@ export const useAuthStore = defineStore('auth', {
 
       try {
         if (!this.user?.account_id) return;
-        await fetch('/api/plans/start-trial', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ account_id: this.user.account_id, plan_id: planId })
-        });
+        await api.startTrial(planId);
       } catch (e) {}
     },
 
@@ -377,12 +404,26 @@ export const useAuthStore = defineStore('auth', {
 
     async verifyParentPinOnly(pin) {
       try {
-        const adultProfile = this.profiles.find(p => p.type === 'adult') || { id: 'prof_guardian_default' };
-        const res = await api.verifyPin(adultProfile.id, pin);
+        const res = await api.verifyParentPin(pin);
         return Boolean(res.success);
       } catch (err) {
         return false;
       }
+    },
+
+    async switchToParent(pin) {
+      const res = await api.verifyParentPin(pin);
+      if (!res?.success || !res.profile?.id) return false;
+      let profile = this.profiles.find(item => item.id === res.profile.id);
+      if (!profile) {
+        await this.fetchProfiles(res.profile.account_id);
+        profile = this.profiles.find(item => item.id === res.profile.id);
+      }
+      profile ||= res.profile;
+      this.selectProfile(profile);
+      this.isCuratorUnlocked = true;
+      sessionStorage.setItem('tunza_curator_unlocked', 'true');
+      return true;
     },
 
     async quickApproveForKid(profileId, { pin, video_url }) {

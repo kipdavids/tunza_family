@@ -204,7 +204,7 @@
           <div>
             <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Profile Type</label>
             <div class="grid grid-cols-2 gap-2">
-              <button
+              <button v-if="false"
                 type="button"
                 @click="newProfileForm.type = 'child'"
                 :class="[
@@ -216,7 +216,7 @@
               >
                 👶 Child (Kid Mode)
               </button>
-              <button
+              <button v-if="false"
                 type="button"
                 @click="newProfileForm.type = 'adult'"
                 :class="[
@@ -267,9 +267,14 @@
             />
             <p class="mt-1 text-[10px] text-[#8fb0a3]">The child will use this username + password to sign in. If they forget, they can ask you to approve.</p>
           </div>
+          <div v-if="newProfileForm.type === 'child'">
+            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Interests and tags</label>
+            <input v-model="newProfileForm.tags" type="text" placeholder="science, animals, music" class="w-full bg-[#061a14] border border-[#1b4a38] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+            <p class="mt-1 text-[10px] text-[#8fb0a3]">These tags help choose videos for this child.</p>
+          </div>
 
           <!-- Adult PIN -->
-          <div v-if="newProfileForm.type === 'adult'">
+          <div v-if="false && newProfileForm.type === 'adult'">
             <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">4-Digit PIN</label>
             <input
               v-model="newProfileForm.pin"
@@ -350,7 +355,8 @@ const newProfileForm = ref({
   type: 'child',
   age_band: '5-8',
   avatar: '🦁',
-  pin: '1234'
+  pin: '1234',
+  tags: ''
 });
 
 const formatAgeBandLabel = (band) => {
@@ -378,13 +384,10 @@ const handleProfileClick = (profile) => {
   postAuthDestination.value = '/curator';
 
   if (profile.type === 'adult') {
-    // If curator is already unlocked in this session, skip PIN prompt
-    if (authStore.isCuratorUnlocked) {
-      authStore.selectProfile(profile);
-      router.push('/curator');
-    } else {
-      showPinModal.value = true;
-    }
+    authStore.selectProfile(profile);
+    authStore.isCuratorUnlocked = true;
+    sessionStorage.setItem('tunza_curator_unlocked', 'true');
+    router.push(authStore.canAccessAdmin ? '/admin' : '/curator');
   } else {
     // Child profiles enter Kid Mode directly
     authStore.selectProfile(profile);
@@ -397,13 +400,10 @@ const handleAdultWatch = (profile) => {
   selectedProfile.value = profile;
   pinErrorMessage.value = '';
   postAuthDestination.value = '/adult';
-
-  if (authStore.isCuratorUnlocked) {
-    authStore.selectProfile(profile);
-    router.push('/adult');
-  } else {
-    showPinModal.value = true;
-  }
+  authStore.selectProfile(profile);
+  authStore.isCuratorUnlocked = true;
+  sessionStorage.setItem('tunza_curator_unlocked', 'true');
+  router.push('/adult');
 };
 
 const verifyPinSubmission = async (input) => {
@@ -444,7 +444,8 @@ const openAddProfileModal = () => {
     type: 'child',
     age_band: '5-8',
     avatar: '🦁',
-    pin: '1234'
+    pin: '1234',
+    tags: ''
   };
   showAddModal.value = true;
 };
@@ -457,11 +458,12 @@ const submitCreateProfile = async () => {
     await authStore.addProfile({
       name: newProfileForm.value.name,
       avatar: newProfileForm.value.avatar,
-      type: newProfileForm.value.type,
+      type: 'child',
       age_band: newProfileForm.value.type === 'child' ? newProfileForm.value.age_band : 'all',
       pin: newProfileForm.value.type === 'adult' ? newProfileForm.value.pin : '',
       username: newProfileForm.value.type === 'child' ? newProfileForm.value.username : null,
-      password: newProfileForm.value.type === 'child' ? newProfileForm.value.password : null
+      password: newProfileForm.value.password,
+      preferences: { tags: (newProfileForm.value.tags || '').split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean) }
     });
     showAddModal.value = false;
   } catch (err) {

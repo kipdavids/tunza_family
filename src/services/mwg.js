@@ -40,7 +40,7 @@ export async function yieldToMain() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* persistent-toast-notifications + accessible-error-announcement             */
+/* transient-toast-notifications + accessible-error-announcement              */
 /* -------------------------------------------------------------------------- */
 let announcer = null;
 
@@ -85,9 +85,18 @@ function stackToasts(region) {
   open.forEach((toast, index) => toast.style.setProperty('--i', String(open.length - 1 - index)));
 }
 
-/** Show a non-critical toast. Uses popover="manual" so it survives outside clicks. */
+function dismissToast(toast) {
+  clearTimeout(toast._mwgDismissTimer);
+  if (toast.matches?.(':popover-open')) toast.hidePopover?.();
+  else toast.remove();
+}
+
+/** Show a non-critical toast; replace older notices and dismiss after four seconds. */
 export function showToast({ title, body, tone = 'info' } = {}) {
   const region = ensureToastRegion();
+
+  // A fresh update replaces the old toast so confirmations never cover newer work.
+  region.querySelectorAll('.mwg-toast').forEach(dismissToast);
 
   const toast = document.createElement('div');
   toast.className = 'mwg-toast';
@@ -107,11 +116,15 @@ export function showToast({ title, body, tone = 'info' } = {}) {
   close.textContent = '×';
   close.setAttribute('aria-label', `Dismiss ${title ?? 'notification'}`);
   close.style.cssText = 'float:right;border:0;background:none;color:inherit;cursor:pointer;font-size:1.1rem;line-height:1';
-  close.addEventListener('click', () => toast.hidePopover?.());
+  close.addEventListener('click', () => dismissToast(toast));
 
   toast.append(close, heading, text);
   toast.addEventListener('toggle', (event) => {
-    if (event.newState === 'closed') { toast.remove(); stackToasts(region); }
+    if (event.newState === 'closed') {
+      clearTimeout(toast._mwgDismissTimer);
+      toast.remove();
+      stackToasts(region);
+    }
   });
 
   region.append(toast);
@@ -121,7 +134,10 @@ export function showToast({ title, body, tone = 'info' } = {}) {
     // Fallback for browsers without the Popover API.
     toast.style.display = 'block';
     toast.style.opacity = '1';
-    setTimeout(() => { toast.style.display = 'none'; toast.remove(); }, 4000);
+    toast._mwgDismissTimer = setTimeout(() => dismissToast(toast), 4000);
+  }
+  if (typeof toast.showPopover === 'function') {
+    toast._mwgDismissTimer = setTimeout(() => dismissToast(toast), 4000);
   }
   stackToasts(region);
   announce(`${title ?? ''}. ${body ?? ''}`);

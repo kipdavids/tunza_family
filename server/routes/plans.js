@@ -271,8 +271,8 @@ router.delete('/:id/features/:featureKey', async (req, res) => {
 router.post('/start-trial', async (req, res) => {
   try {
     const { plan_id = 'monthly' } = req.body;
-    const account_id = req.body.account_id || req.session?.account_id;
-    if (!account_id) return res.status(400).json({ error: 'Account context is required' });
+    const account_id = req.session?.role === 'parent' ? req.session.account_id : null;
+    if (!account_id) return res.status(401).json({ error: 'A signed-in parent is required.' });
 
     const trialDays = 7;
     const now = new Date();
@@ -313,6 +313,9 @@ router.post('/start-trial', async (req, res) => {
 router.get('/subscription/:accountId', async (req, res) => {
   try {
     const { accountId } = req.params;
+    if (!req.session?.account_id || req.session.role === 'kid' || req.session.account_id !== accountId) {
+      return res.status(404).json({ error: 'Subscription not found.' });
+    }
 
     const result = await db.execute({
       sql: `SELECT * FROM subscriptions WHERE account_id = ?`,

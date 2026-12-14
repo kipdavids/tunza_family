@@ -24,6 +24,8 @@ async function initDb() {
       organization_name TEXT,
       status TEXT DEFAULT 'active',
       theme_preference TEXT DEFAULT 'savannah',
+      brand_emoji TEXT DEFAULT '🛡️',
+      brand_logo TEXT,
       kid_lock_seconds INTEGER DEFAULT 3,
       deleted_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -121,6 +123,8 @@ async function initDb() {
       category_tags TEXT DEFAULT '[]',
       age_band_min TEXT,
       age_band_max TEXT,
+      target_profile_id TEXT,
+      target_audience TEXT DEFAULT 'all',
       added_by_profile_id TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
@@ -290,6 +294,20 @@ async function initDb() {
     )
   `);
 
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at DATETIME NOT NULL,
+      used_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    )
+  `);
+
   // Run dynamic column migrations for existing SQLite databases
   const migrationQueries = [
     `ALTER TABLE accounts ADD COLUMN billing_phone TEXT`,
@@ -298,6 +316,8 @@ async function initDb() {
     `ALTER TABLE accounts ADD COLUMN organization_name TEXT`,
     `ALTER TABLE accounts ADD COLUMN status TEXT DEFAULT 'active'`,
     `ALTER TABLE accounts ADD COLUMN theme_preference TEXT DEFAULT 'savannah'`,
+    `ALTER TABLE accounts ADD COLUMN brand_emoji TEXT DEFAULT '🛡️'`,
+    `ALTER TABLE accounts ADD COLUMN brand_logo TEXT`,
     `ALTER TABLE accounts ADD COLUMN deleted_at DATETIME`,
     `ALTER TABLE accounts ADD COLUMN kid_lock_seconds INTEGER DEFAULT 3`,
     `ALTER TABLE accounts ADD COLUMN household_code TEXT`,
@@ -310,6 +330,8 @@ async function initDb() {
     `ALTER TABLE profiles ADD COLUMN username TEXT`,
     `ALTER TABLE profiles ADD COLUMN password_hash TEXT`,
     `ALTER TABLE profiles ADD COLUMN password_rev TEXT DEFAULT ''`,
+    `ALTER TABLE videos ADD COLUMN target_profile_id TEXT`,
+    `ALTER TABLE videos ADD COLUMN target_audience TEXT DEFAULT 'all'`,
     `ALTER TABLE subscriptions ADD COLUMN current_period_started_at DATETIME`,
     `ALTER TABLE subscriptions ADD COLUMN grace_period_ends_at DATETIME`,
     `ALTER TABLE subscriptions ADD COLUMN cancelled_at DATETIME`,
@@ -325,6 +347,11 @@ async function initDb() {
       // Column already exists, safe to ignore
     }
   }
+
+  // Videos previously targeted to a child should keep that profile assignment.
+  try {
+    await db.execute(`UPDATE videos SET target_audience = 'profile' WHERE target_profile_id IS NOT NULL AND COALESCE(target_audience, 'all') = 'all'`);
+  } catch (_) {}
 
   // ── Widen videos.platform to allow Facebook ──────────────────────────────
   // SQLite cannot alter a CHECK constraint, so the table has to be rebuilt.
@@ -352,6 +379,8 @@ async function initDb() {
           category_tags TEXT DEFAULT '[]',
           age_band_min TEXT,
           age_band_max TEXT,
+          target_profile_id TEXT,
+          target_audience TEXT DEFAULT 'all',
           added_by_profile_id TEXT,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
@@ -359,12 +388,12 @@ async function initDb() {
         `INSERT INTO videos_new (
           id, account_id, source_url, platform, platform_video_id, title,
           thumbnail, duration, author, category_tags, age_band_min,
-          age_band_max, added_by_profile_id, created_at
+          age_band_max, target_profile_id, target_audience, added_by_profile_id, created_at
         )
         SELECT
           id, account_id, source_url, platform, platform_video_id, title,
           thumbnail, duration, author, category_tags, age_band_min,
-          age_band_max, added_by_profile_id, created_at
+          age_band_max, target_profile_id, target_audience, added_by_profile_id, created_at
         FROM videos`,
         `CREATE TABLE video_pools_backup AS
           SELECT video_id, pool_id, created_at FROM video_pools`,
@@ -768,18 +797,18 @@ async function initDb() {
     }
   }
 
-  // Ensure default admin user and primary owner profile roles
+  // Bootstrap only the explicitly configured root admin and owner profile roles.
   try {
     await db.execute(`
       UPDATE profiles SET role = 'primary_owner' WHERE id = 'prof_guardian_default' OR id = 'prof_david' OR (type = 'adult' AND (role IS NULL OR role = 'child'))
     `);
-    await db.execute(`
-      INSERT OR IGNORE INTO users (id, account_id, name, email, phone, is_admin, plan_id)
-      VALUES ('usr_admin_default', 'acc_household_1', 'David (Owner)', 'david@tunza.app', '0712345678', 1, 'annual_limited')
-    `);
-    await db.execute(`
-      UPDATE users SET is_admin = 1 WHERE email LIKE '%david%' OR id = 'usr_admin_default' OR account_id = 'acc_household_1'
-    `);
+    const rootAdminEmail = String(process.env.ROOT_ADMIN_EMAIL || '').trim().toLowerCase();
+    if (rootAdminEmail) {
+      await db.execute({
+        sql: `UPDATE users SET is_admin = 1 WHERE LOWER(email) = ?`,
+        args: [rootAdminEmail]
+      });
+    }
   } catch (adminErr) {
     console.warn('Admin seed warning:', adminErr.message);
   }

@@ -1,7 +1,7 @@
 ﻿@import "tailwindcss";
 
 /* ==========================================================================
-   TUNZA 6 THEME PALETTES â€” All palettes include curator/backend surface vars
+   TUNZA 9 THEME PALETTES — All palettes include curator/backend surface vars
    ========================================================================== */
 
 /* --- 1. BRIGHT: Savannah Slate (Default) --- */
@@ -100,7 +100,100 @@
   --accent-glow: rgba(45,106,79,0.25);
 }
 
-/* --- 4. DARK: Tunza Royal Purple --- */
+/* --- BRIGHT: Buttercream & Sky --- */
+:root[data-palette="sunrise"] {
+  --navy: #19334b;
+  --navy-2: #274d6b;
+  --ink: #20364a;
+  --ink-soft: #63798c;
+  --paper: #fffaf0;
+  --card: #ffffff;
+  --line: #eee5d4;
+  --teal: #3985c6;
+  --teal-ink: #245b89;
+  --coral: #e68b67;
+  --amber: #d6a344;
+  --accent: #3985c6;
+  --accent-soft: rgba(57,133,198,0.13);
+  --purple: #6b78c8;
+  --purple2: #edf0ff;
+  --dark: #142a3d;
+  --radius: 14px;
+  --bg-app: #f5f0e5;
+  --bg-sidebar: #19334b;
+  --sidebar-ink: #e5f1fa;
+  --sidebar-ink-soft: #9ab5c9;
+  --sidebar-active: rgba(57,133,198,0.2);
+  --sidebar-accent: #75b7e8;
+  --bg-card-raised: #ffffff;
+  --accent-primary: #3985c6;
+  --accent-primary-hover: #2d70a8;
+  --accent-glow: rgba(57,133,198,0.24);
+}
+
+/* --- BRIGHT: Peach & Coral --- */
+:root[data-palette="peach"] {
+  --navy: #492e34;
+  --navy-2: #65434a;
+  --ink: #49363a;
+  --ink-soft: #816b6d;
+  --paper: #fff8f5;
+  --card: #ffffff;
+  --line: #f0dfd9;
+  --teal: #e87962;
+  --teal-ink: #9d493b;
+  --coral: #ef8e72;
+  --amber: #d6a24c;
+  --accent: #e87962;
+  --accent-soft: rgba(232,121,98,0.14);
+  --purple: #9872b5;
+  --purple2: #f4eafb;
+  --dark: #392328;
+  --radius: 14px;
+  --bg-app: #f7eeea;
+  --bg-sidebar: #492e34;
+  --sidebar-ink: #fff0ea;
+  --sidebar-ink-soft: #c7a7a1;
+  --sidebar-active: rgba(232,121,98,0.2);
+  --sidebar-accent: #f29a83;
+  --bg-card-raised: #ffffff;
+  --accent-primary: #df6e58;
+  --accent-primary-hover: #c65a47;
+  --accent-glow: rgba(223,110,88,0.24);
+}
+
+/* --- BRIGHT: Sea Glass --- */
+:root[data-palette="seaglass"] {
+  --navy: #173d3c;
+  --navy-2: #265c58;
+  --ink: #1c3b3a;
+  --ink-soft: #5c7a77;
+  --paper: #f2faf8;
+  --card: #ffffff;
+  --line: #dcece8;
+  --teal: #3c9f91;
+  --teal-ink: #236d64;
+  --coral: #df866e;
+  --amber: #d0a34d;
+  --accent: #3c9f91;
+  --accent-soft: rgba(60,159,145,0.14);
+  --purple: #6a93b1;
+  --purple2: #e6f1f7;
+  --dark: #123332;
+  --radius: 14px;
+  --bg-app: #eaf4f1;
+  --bg-sidebar: #173d3c;
+  --sidebar-ink: #e2f4f0;
+  --sidebar-ink-soft: #91b9b1;
+  --sidebar-active: rgba(60,159,145,0.2);
+  --sidebar-accent: #68c1b1;
+  --bg-card-raised: #ffffff;
+  --accent-primary: #318f82;
+  --accent-primary-hover: #27776c;
+  --accent-glow: rgba(49,143,130,0.24);
+}
+
+/* --- 7. DARK: Tunza Royal Purple --- */
 :root[data-palette="tunza-dark"],
 :root[data-theme="dark"] {
   --navy: #181329;
@@ -132,7 +225,7 @@
   --accent-glow: rgba(124,92,245,0.30);
 }
 
-/* --- 5. DARK: Midnight Obsidian --- */
+/* --- 8. DARK: Midnight Obsidian --- */
 :root[data-palette="midnight"] {
   --navy: #0a0e14;
   --navy-2: #131922;
@@ -163,7 +256,7 @@
   --accent-glow: rgba(20,184,166,0.28);
 }
 
-/* --- 6. DARK: Warm Espresso --- */
+/* --- 9. DARK: Warm Espresso --- */
 :root[data-palette="espresso"],
 :root[data-palette="terracotta"] {
   --navy: #1c1514;

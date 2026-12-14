@@ -29,7 +29,7 @@
               {{ isEditing ? 'Edit Profile' : 'Add Family Profile' }}
             </h3>
             <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">
-              {{ isEditing ? 'Update profile settings & assigned pools' : 'Create a child or adult profile' }}
+              {{ isEditing ? 'Update this profile' : 'Create a kid or parent profile' }}
             </p>
           </div>
         </div>
@@ -101,44 +101,52 @@
           </div>
         </div>
 
-        <!-- Profile Type: Child or Adult -->
+        <!-- Profile type: kid vs parent -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile Type</label>
-          <div class="grid grid-cols-2 gap-3">
+          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile type</label>
+          <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="Profile type">
             <button
               type="button"
-              @click="form.type = 'child'"
-              :class="[
-                'p-3 rounded-2xl border text-left transition',
-                form.type === 'child' ? 'shadow-xs' : 'hover:opacity-85'
-              ]"
-              :style="{
-                backgroundColor: form.type === 'child' ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--paper, #f8fafc)',
-                borderColor: form.type === 'child' ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)',
-                color: 'var(--ink, #12233a)'
-              }"
-            >
-              <span class="text-sm font-bold block mb-0.5">👶 Child</span>
-              <span class="text-[10px] block" :style="{ color: 'var(--ink-soft, #64748b)' }">Restricted safe stream without external exits</span>
-            </button>
-
+              role="tab"
+              :aria-selected="form.type === 'child'"
+              @click="switchType('child')"
+              class="py-2.5 rounded-xl text-xs font-bold border transition"
+              :style="form.type === 'child'
+                ? { backgroundColor: 'var(--accent-soft, rgba(29,143,118,0.12))', borderColor: 'var(--teal, #1d8f76)', color: 'var(--teal, #1d8f76)' }
+                : { borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink-soft, #64748b)' }"
+            >🧒 Kid</button>
             <button
               type="button"
-              @click="form.type = 'adult'"
-              :class="[
-                'p-3 rounded-2xl border text-left transition',
-                form.type === 'adult' ? 'shadow-xs' : 'hover:opacity-85'
-              ]"
-              :style="{
-                backgroundColor: form.type === 'adult' ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--paper, #f8fafc)',
-                borderColor: form.type === 'adult' ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)',
-                color: 'var(--ink, #12233a)'
-              }"
-            >
-              <span class="text-sm font-bold block mb-0.5">👨‍💼 Adult / Parent</span>
-              <span class="text-[10px] block" :style="{ color: 'var(--ink-soft, #64748b)' }">Can curate videos and manage household</span>
-            </button>
+              role="tab"
+              :aria-selected="form.type === 'adult'"
+              @click="switchType('adult')"
+              class="py-2.5 rounded-xl text-xs font-bold border transition"
+              :style="form.type === 'adult'
+                ? { backgroundColor: 'var(--accent-soft, rgba(29,143,118,0.12))', borderColor: 'var(--teal, #1d8f76)', color: 'var(--teal, #1d8f76)' }
+                : { borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink-soft, #64748b)' }"
+            >🛡️ Parent</button>
           </div>
+        </div>
+
+        <!-- Parent PIN (adults only) -->
+        <div v-if="form.type === 'adult'">
+          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            {{ isEditing ? 'New PIN (optional)' : 'Parent PIN' }}
+          </label>
+          <input
+            v-model="form.pin"
+            type="password"
+            inputmode="numeric"
+            pattern="\d{4,8}"
+            minlength="4"
+            maxlength="8"
+            :required="!isEditing"
+            placeholder="4–8 digits"
+            autocomplete="new-password"
+            class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border tracking-widest"
+            :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+          />
+          <p class="text-[11px] mt-1" :style="{ color: 'var(--ink-soft, #64748b)' }">This PIN unlocks parent controls on kid devices.</p>
         </div>
 
         <!-- Age Band (Only for Child profiles) -->
@@ -161,28 +169,28 @@
           </select>
         </div>
 
-        <!-- 4-digit PIN -->
-        <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
-            {{ form.type === 'adult'
-              ? (isEditing ? 'Change Master PIN (Leave blank to keep current)' : 'Master 4-Digit PIN')
-              : 'Kids login PIN (optional)' }}
+        <div v-if="form.type === 'child'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            Child username
+            <input v-model="form.username" type="text" autocomplete="off" :required="!isEditing" placeholder="e.g. amani" class="mt-1 w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
           </label>
-          <input
-            v-model="form.pin"
-            type="password"
-            maxlength="4"
-            inputmode="numeric"
-            class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border transition font-mono tracking-widest"
-            :style="{
-              backgroundColor: 'var(--paper, #f8fafc)',
-              borderColor: 'var(--line, #cbd5e1)',
-              color: 'var(--ink, #12233a)'
-            }"
-            :placeholder="form.type === 'adult' ? 'e.g. 1234' : 'Optional 4-digit PIN'"
-            :required="!isEditing && form.type === 'adult'"
-          />
-          <p v-if="form.type === 'child'" class="text-[11px] mt-1" :style="{ color: 'var(--ink-soft, #64748b)' }">If set, your child enters this once on their device. Change it here to require sign-in again.</p>
+          <label class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            {{ isEditing ? 'New password (optional)' : 'Child password' }}
+            <input v-model="form.password" type="password" autocomplete="new-password" :required="!isEditing" placeholder="Set a sign-in password" class="mt-1 w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Interests and tags</label>
+          <input v-model="form.tags" type="text" class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" placeholder="science, animals, bedtime" />
+          <div v-if="availableTags.length" class="flex flex-wrap gap-1.5 mt-2">
+            <button v-for="tag in availableTags" :key="tag.slug || tag.id" type="button" @click="toggleProfileTag(tag.slug || tag.name)" class="px-2 py-1 rounded-full border text-[10px] font-semibold transition" :style="{ borderColor: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--teal, #1d8f76)' : 'var(--line, #cbd5e1)', backgroundColor: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--card, #fff)', color: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--teal, #1d8f76)' : 'var(--ink-soft, #64748b)' }">{{ tag.icon || '🏷️' }} {{ tag.name }}</button>
+          </div>
+          <p class="text-[11px] mt-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            {{ form.type === 'child'
+              ? 'Tagged videos and videos assigned directly to this child appear in their feed. Leave blank to use all age-appropriate family videos.'
+              : 'Tags help organize this parent’s own library and watch mode.' }}
+          </p>
         </div>
 
         <!-- Notes -->
@@ -199,54 +207,6 @@
           ></textarea>
         </div>
 
-        <!-- Assigned Video Pools -->
-        <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Assigned Pools</label>
-          <p class="text-[11px] mb-2" :style="{ color: 'var(--ink-soft, #64748b)' }">Videos from these pools will appear on this profile's screen</p>
-          <div
-            class="space-y-2 p-3 rounded-2xl border max-h-48 overflow-y-auto"
-            :style="{
-              backgroundColor: 'var(--paper, #f8fafc)',
-              borderColor: 'var(--line, #e2e8f0)'
-            }"
-          >
-            <label
-              v-for="pool in pools"
-              :key="pool.id"
-              :class="[
-                'flex items-center space-x-3 p-2 rounded-xl border cursor-pointer transition select-none',
-                form.assigned_pool_ids.includes(pool.id) ? 'font-bold shadow-xs' : 'hover:opacity-85'
-              ]"
-              :style="{
-                backgroundColor: form.assigned_pool_ids.includes(pool.id) ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--card, #ffffff)',
-                borderColor: form.assigned_pool_ids.includes(pool.id) ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)',
-                color: 'var(--ink, #12233a)'
-              }"
-            >
-              <input
-                type="checkbox"
-                :value="pool.id"
-                v-model="form.assigned_pool_ids"
-                class="w-4 h-4 rounded cursor-pointer"
-                :style="{ accentColor: 'var(--teal, #1d8f76)' }"
-              />
-              <div class="min-w-0 flex-1">
-                <span class="text-xs block">{{ pool.name }}</span>
-                <span class="text-[10px] truncate block opacity-75">{{ pool.video_count || 0 }} videos</span>
-              </div>
-              <span
-                class="px-2 py-0.5 rounded text-[10px] font-semibold border"
-                :style="{
-                  backgroundColor: pool.is_shared ? 'rgba(16, 185, 129, 0.12)' : 'var(--paper, #f8fafc)',
-                  borderColor: 'var(--line, #e2e8f0)',
-                  color: pool.is_shared ? '#059669' : 'var(--ink-soft, #64748b)'
-                }"
-              >
-                {{ pool.is_shared ? 'Shared' : 'Private' }}
-              </span>
-            </label>
-          </div>
-        </div>
 
         <div v-if="error" class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-600 text-xs font-medium">
           {{ error }}
@@ -292,7 +252,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { X, Loader2 } from 'lucide-vue-next';
 import { api } from '../services/api';
 
@@ -310,6 +270,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved']);
 
 const isEditing = computed(() => Boolean(props.profile?.id));
+const availableTags = ref([]);
 const saving = ref(false);
 const error = ref('');
 
@@ -322,9 +283,31 @@ const form = reactive({
   avatar: props.profile?.avatar || '👶',
   type: props.profile?.type || 'child',
   age_band: props.profile?.age_band || '3-5',
+  username: props.profile?.username || '',
+  password: '',
   pin: '',
   notes: props.profile?.notes || '',
-  assigned_pool_ids: (props.profile?.pools || []).map(p => p.id)
+  tags: (props.profile?.preferences?.tags || []).join(', ')
+});
+
+function switchType(next) {
+  if (form.type === next) return;
+  form.type = next;
+  if (next === 'adult' && !['🛡️', '👨‍💻', '👩‍🏫', '👩', '👨'].includes(form.avatar)) form.avatar = '🛡️';
+  if (next === 'child' && form.avatar === '🛡️') form.avatar = '🧒';
+}
+
+const normalizeTag = (tag) => String(tag || '').trim().toLowerCase().replace(/\s+/g, '-');
+const selectedProfileTags = computed(() => form.tags.split(',').map(normalizeTag).filter(Boolean));
+function toggleProfileTag(tag) {
+  const selected = selectedProfileTags.value;
+  const value = normalizeTag(tag);
+  const next = selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value];
+  form.tags = next.join(', ');
+}
+
+onMounted(async () => {
+  try { availableTags.value = await api.getCategories(); } catch (_) { availableTags.value = []; }
 });
 
 const saveProfile = async () => {
@@ -337,19 +320,19 @@ const saveProfile = async () => {
   error.value = '';
 
   try {
+    const isChild = form.type === 'child';
     const payload = {
       id: props.profile?.id,
       name: form.name.trim(),
       avatar: form.avatar,
       type: form.type,
-      age_band: form.type === 'child' ? form.age_band : null,
+      age_band: isChild ? form.age_band : null,
+      username: isChild ? form.username.trim().toLowerCase() : null,
+      password: isChild ? (form.password || undefined) : undefined,
+      pin: !isChild ? (form.pin || undefined) : undefined,
       notes: form.notes?.trim() || '',
-      assigned_pool_ids: form.assigned_pool_ids
+      preferences: { ...(props.profile?.preferences || {}), tags: form.tags.split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean) }
     };
-
-    if (form.pin) {
-      payload.pin = form.pin;
-    }
 
     await api.saveProfile(payload);
     emit('saved');

@@ -196,6 +196,7 @@
       >
         <div class="w-12 h-12 border-4 border-[#25a386] border-t-transparent rounded-full animate-spin"></div>
       </div>
+      <div v-if="playerError" class="absolute inset-x-4 bottom-20 z-30 rounded-xl bg-black/85 px-4 py-3 text-center text-sm text-white" role="alert">{{ playerError }}</div>
 
       <!-- B. "UP NEXT" POPUP CARD (Appears during last 20 seconds of playback) -->
       <div
@@ -671,6 +672,7 @@ const isPlaying = ref(false);
 const isBuffering = ref(false);
 const isPlayerReady = ref(false);
 const isPreloading = ref(true);
+const playerError = ref('');
 const currentTime = ref(0);
 const dragTime = ref(0);
 const isDraggingScrubber = ref(false);
@@ -769,8 +771,8 @@ function togglePlay() {
   }
   if (props.video?.platform !== 'youtube') return;
   if (!ytPlayer || !isPlayerReady.value) {
-    // Player not ready yet — nudge init/preload
-    if (isPreloading.value) handleManualStart();
+    // Retry loading after the user has interacted with the player.
+    handleManualStart();
     return;
   }
   try {
@@ -1050,26 +1052,30 @@ function loadYouTubeIframeApi() {
       resolve(window.YT);
       return;
     }
+    let poll;
+    let timeout;
+    const ready = () => {
+      clearInterval(poll);
+      clearTimeout(timeout);
+      resolve(window.YT || null);
+    };
     const existing = document.getElementById('tunza-yt-iframe-api');
     if (!existing) {
       const tag = document.createElement('script');
       tag.id = 'tunza-yt-iframe-api';
       tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = ready;
       const first = document.getElementsByTagName('script')[0];
       first.parentNode.insertBefore(tag, first);
     }
     const prevOnReady = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       if (typeof prevOnReady === 'function') prevOnReady();
-      resolve(window.YT);
+      ready();
     };
     // Polling fallback
-    const poll = setInterval(() => {
-      if (window.YT && window.YT.Player) {
-        clearInterval(poll);
-        resolve(window.YT);
-      }
-    }, 100);
+    poll = setInterval(() => { if (window.YT && window.YT.Player) ready(); }, 100);
+    timeout = setTimeout(ready, 15000);
   });
 }
 
@@ -1081,6 +1087,7 @@ async function initYouTubePlayer() {
   if (!videoId) return;
 
   isPreloading.value = true;
+  playerError.value = '';
   dismissedNextToast.value = false;
   currentTime.value = 0;
   duration.value = 0;
@@ -1116,6 +1123,12 @@ async function initYouTubePlayer() {
   cleanupYouTubePlayer();
 
   const YT = await loadYouTubeIframeApi();
+  if (!YT || !YT.Player) {
+    isPreloading.value = false;
+    isBuffering.value = false;
+    playerError.value = 'The video player could not load. Check your connection and try again.';
+    return;
+  }
   const target = document.getElementById('tunza-yt-target');
   if (!target) return;
 
@@ -1145,6 +1158,7 @@ async function initYouTubePlayer() {
         if (!YT) return;
         // 1: PLAYING, 2: PAUSED, 3: BUFFERING, 0: ENDED
         if (event.data === YT.PlayerState.PLAYING) {
+          playerError.value = '';
           isPlaying.value = true;
           isBuffering.value = false;
           hasEnded.value = false;
@@ -1165,6 +1179,10 @@ async function initYouTubePlayer() {
       onError: (err) => {
         console.warn('YouTube Player error code:', err);
         isPreloading.value = false;
+        isBuffering.value = false;
+        playerError.value = err.data === 101 || err.data === 150
+          ? 'This video does not allow playback here. Choose another video.'
+          : 'This video could not be played. Try again or choose another video.';
       }
     }
   });

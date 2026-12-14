@@ -21,8 +21,8 @@ router.get('/config', (req, res) => {
 router.post('/stkpush', async (req, res) => {
   try {
     const { phone_number, plan_id = 'monthly' } = req.body;
-    const account_id = req.body.account_id || req.session?.account_id;
-    if (!account_id) return res.status(400).json({ error: 'Account context is required' });
+    const account_id = req.session?.role === 'parent' ? req.session.account_id : null;
+    if (!account_id) return res.status(401).json({ error: 'A signed-in parent is required.' });
 
     if (!phone_number) {
       return res.status(400).json({ error: 'Phone number is required (e.g. 0712345678 or 254712345678)' });
@@ -90,7 +90,7 @@ router.post('/stkpush', async (req, res) => {
 router.post('/callback', async (req, res) => {
   try {
     const callbackData = req.body;
-    console.log('ðŸ“¬ Daraja Callback Received:', JSON.stringify(callbackData, null, 2));
+    console.log('📬 Daraja Callback Received:', JSON.stringify(callbackData, null, 2));
 
     const stkCallback = callbackData?.Body?.stkCallback;
     if (!stkCallback) {
@@ -232,6 +232,9 @@ router.get('/status/:checkoutRequestId', async (req, res) => {
     }
 
     const tx = result.rows[0];
+    if (!req.session?.account_id || tx.account_id !== req.session.account_id || req.session.role === 'kid') {
+      return res.status(404).json({ error: 'Transaction not found.' });
+    }
     res.json({
       checkout_request_id: tx.checkout_request_id,
       status: tx.status,
@@ -251,6 +254,7 @@ router.get('/status/:checkoutRequestId', async (req, res) => {
 // POST /api/mpesa/simulate-confirm - Instant sandbox confirmation helper for testing
 router.post('/simulate-confirm', async (req, res) => {
   try {
+    if (!req.session?.account_id || req.session.role !== 'parent') return res.status(401).json({ error: 'A signed-in parent is required.' });
     const { checkout_request_id } = req.body;
     if (!checkout_request_id) {
       return res.status(400).json({ error: 'checkout_request_id required' });
@@ -266,14 +270,14 @@ router.post('/simulate-confirm', async (req, res) => {
             result_desc = 'The service request is processed successfully (Simulated Sandbox).',
             mpesa_receipt_number = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE checkout_request_id = ?
+        WHERE checkout_request_id = ? AND account_id = ?
       `,
-      args: [receipt, checkout_request_id]
+      args: [receipt, checkout_request_id, req.session.account_id]
     });
 
     const txRes = await db.execute({
-      sql: `SELECT account_id, plan_id, amount_kes FROM mpesa_transactions WHERE checkout_request_id = ?`,
-      args: [checkout_request_id]
+      sql: `SELECT account_id, plan_id, amount_kes FROM mpesa_transactions WHERE checkout_request_id = ? AND account_id = ?`,
+      args: [checkout_request_id, req.session.account_id]
     });
 
     if (txRes.rows.length > 0) {

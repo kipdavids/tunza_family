@@ -2,9 +2,14 @@
 const router = express.Router();
 const { db } = require('../db');
 
+router.use((req, res, next) => {
+  if (!req.session?.account_id || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
+  next();
+});
+
 // Helper to extract account ID from headers or query
 function getAccountId(req) {
-  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+  return req.session?.account_id || null;
 }
 
 // GET /api/billing/subscription - Get active subscription, cycle dates, and grace period

@@ -14,6 +14,7 @@ import AuthView from '../views/AuthView.vue';
 import WatchSharedView from '../views/WatchSharedView.vue';
 import ShareToolView from '../views/ShareToolView.vue';
 import KidsAppView from '../views/KidsAppView.vue';
+import ResetPasswordView from '../views/ResetPasswordView.vue';
 
 // ---------------------------------------------------------------------------
 // PWA share-target normalization ("Share → Tunza").
@@ -89,6 +90,11 @@ const routes = [
     path: '/admin',
     name: 'admin-dashboard',
     component: AdminDashboardView
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: ResetPasswordView
   },
   {
     path: '/share',

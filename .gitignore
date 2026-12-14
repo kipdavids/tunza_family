@@ -1,9 +1,25 @@
+# Dependencies
 node_modules
+
+# Builds
 dist
-temp_server_build
+server/public/
+temp_*
+
+# Deploy state
+.vercel
+
+# Logs / OS junk
 *.log
 .DS_Store
 Thumbs.db
-server/tunza.db-journal
 
-.vercel
+# Secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Local databases and backups (never commit user data)
+*.db
+*.db-journal
+*.zip

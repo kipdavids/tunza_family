@@ -39,21 +39,12 @@
           </div>
 
           <div class="form-group">
-            <label>Create PIN (4–8 digits)</label>
-            <input
-              v-model="regForm.pin"
-              type="password"
-              inputmode="numeric"
-              placeholder="4–8 digit PIN"
-              pattern="\d{4,8}"
-              minlength="4"
-              maxlength="8"
-              autocomplete="new-password"
-              required
-            />
-            <span class="field-hint">
-              This PIN unlocks parent controls. Keep it to yourself.
-            </span>
+            <label>Account password</label>
+            <input v-model="regForm.password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required />
+          </div>
+          <div class="form-group">
+            <label>Confirm password</label>
+            <input v-model="regForm.confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Enter it again" required />
           </div>
 
           <div v-if="regError" class="auth-error-banner">
@@ -348,7 +339,30 @@
         </div>
       </div>
 
-      <!-- SCREEN 5: FAMILY SETUP WIZARD -->
+      <!-- SCREEN 5: SET UP PARENT PIN -->
+      <div v-else-if="currentStep === 'parent_pin'" class="wizard-pane">
+        <div class="pane-header">
+          <div class="step-pill">Parent security</div>
+          <h2>Set your parent PIN</h2>
+          <p class="subhead">Use this 4-digit PIN when switching from a child's profile back to parent controls.</p>
+        </div>
+        <form @submit.prevent="submitParentPin" class="wizard-form">
+          <div class="form-group">
+            <label>4-digit parent PIN</label>
+            <input v-model="parentPinForm.pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+          </div>
+          <div class="form-group">
+            <label>Confirm parent PIN</label>
+            <input v-model="parentPinForm.confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+          </div>
+          <div v-if="parentPinError" class="auth-error-banner"><span>{{ parentPinError }}</span></div>
+          <button type="submit" class="btn btn-primary btn-full form-submit-btn" :disabled="isSavingParentPin">
+            {{ isSavingParentPin ? 'Saving PIN…' : 'Save PIN & continue' }}
+          </button>
+        </form>
+      </div>
+
+      <!-- SCREEN 6: FAMILY SETUP WIZARD -->
       <div v-else-if="currentStep === 'family_wizard'" class="wizard-pane">
         <div class="pane-header">
           <div class="step-pill">Family Setup</div>
@@ -404,22 +418,6 @@
             </div>
           </div>
 
-          <!-- Parent PIN for locking Curator Mode -->
-          <div class="form-group">
-            <label>Parent Curator 4-Digit PIN</label>
-            <input
-              v-model="kidForm.pin"
-              type="password"
-              maxlength="4"
-              placeholder="e.g. 1234"
-              pattern="[0-9]{4}"
-              required
-            />
-            <span class="field-hint">
-              Required to access curator mode and whitelist channels so your child cannot alter settings.
-            </span>
-          </div>
-
           <!-- Tariff info / notice -->
           <div v-if="!authStore.isPremium" class="plan-cap-notice">
             <i class="ti ti-info-circle"></i>
@@ -443,6 +441,7 @@
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
+import { api } from '../services/api';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -450,6 +449,9 @@ const authStore = useAuthStore();
 const isOpen = computed(() => authStore.authWizard.isOpen);
 const currentStep = ref('register');
 const selectedPlan = ref('free');
+const parentPinForm = ref({ pin: '', confirmPin: '' });
+const parentPinError = ref('');
+const isSavingParentPin = ref(false);
 
 // Watch store state to initialize wizard
 watch(
@@ -470,7 +472,8 @@ watch(
 const regForm = ref({
   name: '',
   email: '',
-  pin: ''
+  password: '',
+  confirmPassword: ''
 });
 
 const loginForm = ref({
@@ -501,8 +504,7 @@ const avatars = ['🦁', '🚀', '🐼', '🐬', '🌟', '🎨', '🦄', '🦖']
 const kidForm = ref({
   name: '',
   ageBand: '0-4',
-  avatar: '🦁',
-  pin: '1234'
+  avatar: '🦁'
 });
 
 function handleDismiss() {
@@ -541,13 +543,43 @@ function switchToRegister() {
 
 // Handlers
 async function submitRegistration() {
-  if (!regForm.value.name || !regForm.value.email || !/^\d{4,8}$/.test(String(regForm.value.pin || ''))) return;
+  if (!regForm.value.name || !regForm.value.email) return;
+  if (String(regForm.value.password || '').length < 8) {
+    regError.value = 'Choose a password with at least 8 characters.';
+    return;
+  }
+  if (regForm.value.password !== regForm.value.confirmPassword) {
+    regError.value = 'The passwords do not match.';
+    return;
+  }
   regError.value = '';
   isRegistering.value = true;
   try {
-    await authStore.registerUser(regForm.value, selectedPlan.value);
+    await authStore.registerUser({ name: regForm.value.name, email: regForm.value.email, password: regForm.value.password }, selectedPlan.value);
     mpesaPhoneInput.value = authStore.user?.phone || '';
+    parentPinForm.value = { pin: '', confirmPin: '' };
+    currentStep.value = 'parent_pin';
+  } catch (err) {
+    regError.value = err.message || 'Registration failed. Please check your details.';
+  } finally {
+    isRegistering.value = false;
+  }
+}
 
+async function submitParentPin() {
+  parentPinError.value = '';
+  if (!/^\d{4}$/.test(parentPinForm.value.pin)) {
+    parentPinError.value = 'Choose exactly 4 digits for your PIN.';
+    return;
+  }
+  if (parentPinForm.value.pin !== parentPinForm.value.confirmPin) {
+    parentPinError.value = 'The PINs do not match.';
+    return;
+  }
+
+  isSavingParentPin.value = true;
+  try {
+    await api.saveParentPin('', parentPinForm.value.pin);
     if (authStore.authWizard.isTrial && selectedPlan.value !== 'free') {
       await authStore.startFreeTrial(selectedPlan.value);
       currentStep.value = 'family_wizard';
@@ -559,9 +591,9 @@ async function submitRegistration() {
       currentStep.value = 'family_wizard';
     }
   } catch (err) {
-    regError.value = err.message || 'Registration failed. Please check your details.';
+    parentPinError.value = err.message || 'Could not save your parent PIN.';
   } finally {
-    isRegistering.value = false;
+    isSavingParentPin.value = false;
   }
 }
 
@@ -653,15 +685,6 @@ async function saveFamilyAndLaunch() {
       type: 'child',
       age_band: kidForm.value.ageBand || '5-8',
       pin: ''
-    });
-
-    // 2. Create Adult Guardian Profile
-    await authStore.addProfile({
-      name: regForm.value.name || authStore.user?.name || 'Guardian',
-      avatar: '🛡️',
-      type: 'adult',
-      age_band: 'all',
-      pin: kidForm.value.pin || '1234'
     });
 
     authStore.closeAuthWizard();

@@ -19,12 +19,12 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:4100',
+        target: 'http://127.0.0.1:4101',
         changeOrigin: true,
         secure: false,
       },
       '/tunza/api': {
-        target: 'http://127.0.0.1:4100',
+        target: 'http://127.0.0.1:4101',
         changeOrigin: true,
         secure: false,
       }

@@ -46,37 +46,8 @@ export async function apiRequest(endpoint, options = {}) {
   };
 
   // A valid session is authoritative on the server: it decides the household.
-  const sessionToken = session.token();
+  const sessionToken = options.auth === false ? '' : session.token();
   if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
-
-  // Attach active user context if stored
-  const storedUser = localStorage.getItem('tunza_user') || sessionStorage.getItem('tunza_user');
-  if (storedUser) {
-    try {
-      const parsed = JSON.parse(storedUser);
-      if (parsed?.account_id) {
-        headers['x-account-id'] = parsed.account_id;
-      }
-      if (parsed?.id) {
-        headers['x-user-id'] = parsed.id;
-      }
-    } catch (e) {}
-  }
-
-  // Attach active profile id if stored
-  const activeProfile = localStorage.getItem('tunza_active_profile');
-  if (activeProfile) {
-    try {
-      const parsed = JSON.parse(activeProfile);
-      if (parsed?.id) {
-        headers['x-profile-id'] = parsed.id;
-      }
-      // A kid device has no tunza_user; its account comes from the profile.
-      if (parsed?.account_id && !headers['x-account-id']) {
-        headers['x-account-id'] = parsed.account_id;
-      }
-    } catch (e) {}
-  }
 
   const response = await fetch(url, {
     ...options,
@@ -99,11 +70,13 @@ export const api = {
   // Authentication
   register: (userData) => apiRequest('/auth/register', {
     method: 'POST',
-    body: JSON.stringify(userData)
+    body: JSON.stringify(userData),
+    auth: false
   }),
   login: (credentials) => apiRequest('/auth/login', {
     method: 'POST',
-    body: JSON.stringify(credentials)
+    body: JSON.stringify(credentials),
+    auth: false
   }),
   googleLogin: (googleData) => apiRequest('/auth/google', {
     method: 'POST',
@@ -115,12 +88,21 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(data)
   }),
+  resetPassword: (data) => apiRequest('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(data),
+    auth: false
+  }),
 
   // Profiles
   getProfiles: (accountId) => apiRequest(accountId ? `/profiles?account_id=${accountId}` : '/profiles'),
   verifyPin: (profile_id, pin) => apiRequest('/profiles/verify-pin', {
     method: 'POST',
     body: JSON.stringify({ profile_id, pin })
+  }),
+  verifyParentPin: (pin) => apiRequest('/profiles/verify-parent-pin', {
+    method: 'POST',
+    body: JSON.stringify({ pin })
   }),
   kidLogin: (data) => apiRequest('/profiles/kid-login', {
     method: 'POST',
@@ -188,6 +170,7 @@ export const api = {
     if (params.pool_id) searchParams.append('pool_id', params.pool_id);
     if (params.category) searchParams.append('category', params.category);
     if (params.search) searchParams.append('search', params.search);
+    if (params.profile_id) searchParams.append('profile_id', params.profile_id);
     const qs = searchParams.toString();
     return apiRequest(`/videos${qs ? '?' + qs : ''}`);
   },
@@ -225,6 +208,10 @@ export const api = {
 
   // Household Billing & Subscription
   getSubscription: () => apiRequest('/billing/subscription'),
+  startTrial: (plan_id = 'monthly') => apiRequest('/plans/start-trial', {
+    method: 'POST',
+    body: JSON.stringify({ plan_id })
+  }),
   getBillingHistory: () => apiRequest('/billing/history'),
   getInvoice: (invoiceId) => apiRequest(`/billing/invoice/${invoiceId}`),
   cancelSubscription: (reason, feedback) => apiRequest('/billing/cancel', {
@@ -248,6 +235,16 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ theme })
   }),
+  getAccountBranding: () => apiRequest('/account/branding'),
+  saveAccountBranding: (branding) => apiRequest('/account/branding', {
+    method: 'PUT',
+    body: JSON.stringify(branding)
+  }),
+  getParentPinStatus: () => apiRequest('/account/parent-pin'),
+  saveParentPin: (current_password, new_pin) => apiRequest('/account/parent-pin', {
+    method: 'PUT',
+    body: JSON.stringify({ current_password, new_pin })
+  }),
   getKidLockSeconds: () => apiRequest('/account/kid-lock'),
   saveKidLockSeconds: (seconds) => apiRequest('/account/kid-lock', {
     method: 'PUT',
@@ -269,6 +266,16 @@ export const api = {
     const qs = sp.toString();
     return apiRequest(`/admin/accounts${qs ? '?' + qs : ''}`);
   },
+  getAdminUsers: (search = '') => apiRequest(`/admin/users${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  createAdminPasswordReset: (userId) => apiRequest(`/admin/users/${encodeURIComponent(userId)}/reset-link`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  }),
+  completePasswordReset: (token, new_password) => apiRequest('/auth/complete-password-reset', {
+    method: 'POST',
+    body: JSON.stringify({ token, new_password }),
+    auth: false
+  }),
   getAdminAccount: (id) => apiRequest(`/admin/accounts/${id}`),
   overrideAdminSubscription: (id, data) => apiRequest(`/admin/accounts/${id}/override-subscription`, {
     method: 'POST',

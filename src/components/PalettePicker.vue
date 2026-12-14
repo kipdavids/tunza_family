@@ -59,7 +59,10 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 const brightPalettes = [
   { id: 'savannah', name: 'Savannah Slate', desc: 'Oceanic navy & fresh teal', color: '#1d8f76' },
   { id: 'lavender', name: 'Calm Lavender', desc: 'Soothing lilac & soft purple', color: '#8b5cf6' },
-  { id: 'forest', name: 'Nordic Sage', desc: 'Cedar highlands & pine sage', color: '#2d6a4f' }
+  { id: 'forest', name: 'Nordic Sage', desc: 'Cedar highlands & pine sage', color: '#2d6a4f' },
+  { id: 'sunrise', name: 'Buttercream & Sky', desc: 'Warm cream with clear blue accents', color: '#3985c6' },
+  { id: 'peach', name: 'Peach & Coral', desc: 'Soft peach with friendly coral accents', color: '#e87962' },
+  { id: 'seaglass', name: 'Sea Glass', desc: 'Pale aqua with calm teal accents', color: '#3c9f91' }
 ];
 
 const darkPalettes = [
@@ -122,7 +125,7 @@ onMounted(() => {
   if (saved && allPalettes.some(p => p.id === saved)) {
     applyPalette(saved);
   } else {
-    applyPalette('calm');
+    applyPalette('savannah');
   }
 
   document.addEventListener('click', handleClickOutside);

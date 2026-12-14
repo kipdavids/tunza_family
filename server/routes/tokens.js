@@ -3,8 +3,13 @@ const router = express.Router();
 const crypto = require('crypto');
 const { db } = require('../db');
 
+router.use((req, res, next) => {
+  if (!req.session?.account_id || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
+  next();
+});
+
 function getAccountId(req) {
-  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || null;
+  return req.session?.account_id || null;
 }
 
 // GET /api/auth/tokens - list active extension / API tokens
@@ -28,7 +33,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/auth/token - issue long-lived token (specified in Â§6)
+// POST /api/auth/token - issue long-lived token (specified in §6)
 router.post('/', async (req, res) => {
   try {
     const accountId = getAccountId(req);

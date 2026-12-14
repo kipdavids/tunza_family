@@ -26,6 +26,7 @@
       </header>
 
       <div ref="playerFrame" class="kid-player-frame">
+        <div v-if="playerError" class="kid-player-error" role="alert">{{ playerError }}</div>
         <div v-if="isYouTube" :key="video?.id || 'yt'" ref="ytTarget" class="kid-yt-target"></div>
         <iframe
           v-else-if="embedSrc"
@@ -171,8 +172,9 @@ let prevBodyOverflow = '';
 let ytPlayer = null;
 let progressTimer = null;
 let apiPromise = null;
-const paused = ref(false);
+const paused = ref(true);
 const isPlaying = ref(false); // true only while the video is actually playing
+const playerError = ref('');
 const lockOn = ref(props.lockEnabled);
 const volume = ref(100);
 const currentTime = ref(0);
@@ -265,7 +267,13 @@ function formatTime(seconds) {
 function loadYouTubeApi() {
   if (apiPromise) return apiPromise;
   apiPromise = new Promise((resolve) => {
-    const ready = () => resolve(window.YT);
+    let poll;
+    let timeout;
+    const ready = () => {
+      clearInterval(poll);
+      clearTimeout(timeout);
+      resolve(window.YT || null);
+    };
     if (window.YT && window.YT.Player) { ready(); return; }
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => { if (typeof prev === 'function') prev(); ready(); };
@@ -274,10 +282,11 @@ function loadYouTubeApi() {
       tag.id = 'tunza-yt-iframe-api';
       tag.src = 'https://www.youtube.com/iframe_api';
       tag.async = true;
+      tag.onerror = ready;
       document.head.appendChild(tag);
     }
-    const poll = setInterval(() => { if (window.YT && window.YT.Player) { clearInterval(poll); ready(); } }, 100);
-    setTimeout(() => clearInterval(poll), 15000);
+    poll = setInterval(() => { if (window.YT && window.YT.Player) ready(); }, 100);
+    timeout = setTimeout(ready, 15000);
   });
   return apiPromise;
 }
@@ -304,13 +313,17 @@ function cleanupYouTube() {
 
 async function initYouTubePlayer() {
   if (!isYouTube.value) return;
+  playerError.value = '';
   const id = youtubeId(props.video);
   if (!id) return;
   cleanupYouTube();
   await nextTick();
   if (!ytTarget.value) return;
   const YT = await loadYouTubeApi();
-  if (!YT || !isYouTube.value || !ytTarget.value) return;
+  if (!YT || !isYouTube.value || !ytTarget.value) {
+    if (!YT) playerError.value = 'The video player could not load. Check your connection and try again.';
+    return;
+  }
   try {
     ytPlayer = new YT.Player(ytTarget.value, {
       videoId: id,
@@ -340,6 +353,14 @@ async function initYouTubePlayer() {
           paused.value = state === 2 || state === 0;
           // YT states: 1 = playing, 3 = buffering, 2 = paused, 0 = ended.
           isPlaying.value = state === 1 || state === 3;
+          if (state === 1) playerError.value = '';
+        },
+        onError: (e) => {
+          paused.value = true;
+          isPlaying.value = false;
+          playerError.value = e.data === 101 || e.data === 150
+            ? 'This video does not allow playback here. Ask a parent to choose another video.'
+            : 'This video could not be played. Try again or ask a parent to choose another video.';
         }
       }
     });
@@ -350,8 +371,8 @@ async function initYouTubePlayer() {
 }
 
 function onFrameLoad() {
-  paused.value = false;
-  isPlaying.value = true;
+  paused.value = true;
+  isPlaying.value = false;
   currentTime.value = 0;
   duration.value = 0;
 }
@@ -373,6 +394,7 @@ function onSeekMove(event) { if (seeking.value) seekFromEvent(event); }
 function onSeekEnd(event) { seeking.value = false; try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch (_) {} }
 
 function togglePlayback() {
+  playerError.value = '';
   paused.value = !paused.value;
   isPlaying.value = !paused.value;
   if (ytPlayer) {
@@ -393,8 +415,9 @@ watch(() => props.lockEnabled, (value) => { lockOn.value = value; });
 watch(() => props.video?.id, async () => {
   currentTime.value = 0;
   duration.value = 0;
-  paused.value = false;
+  paused.value = true;
   isPlaying.value = false;
+  playerError.value = '';
   await initYouTubePlayer();
 });
 
@@ -519,6 +542,7 @@ onUnmounted(() => {
 .kid-player-meta { margin-top: 4px; font-size: 12px; color: var(--ink-soft, #5b6f84); }
 
 .kid-player-frame { position: relative; flex: 1; min-height: 0; background: #000; display: block; overflow: hidden; }
+.kid-player-error { position: absolute; inset: auto 16px 16px; z-index: 12; padding: 12px 14px; border-radius: 12px; background: rgba(10,20,16,.92); color: #fff; text-align: center; font-size: 13px; line-height: 1.45; }
 .kid-yt-target { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* :deep() — YT.Player *replaces* the target div with a runtime-created iframe
    that never carries Vue's scoped-data attribute, so plain scoped rules miss it. */

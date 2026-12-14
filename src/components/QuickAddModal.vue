@@ -39,11 +39,39 @@
         </button>
       </div>
 
-      <!-- 1. ASSIGN TO PROFILE (FIRST & SEARCHABLE) -->
+      <!-- 1. WHO IS THIS FOR? -->
       <div class="mb-5">
         <label class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
-          Target Profile (Searchable)
+          Who is this video for?
         </label>
+
+        <!-- Kid / Parent separation -->
+        <div
+          class="grid grid-cols-2 gap-1 p-1 rounded-2xl border mb-2"
+          role="tablist"
+          aria-label="Video audience"
+          :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)' }"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="audience === 'kid'"
+            @click="switchAudience('kid')"
+            class="py-2 rounded-xl text-xs font-bold transition"
+            :class="audience === 'kid' ? 'shadow-sm' : 'opacity-60'"
+            :style="audience === 'kid' ? { backgroundColor: 'var(--card, #ffffff)', color: 'var(--teal, #1d8f76)' } : { color: 'var(--ink-soft, #64748b)' }"
+          >🧒 Kids</button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="audience === 'adult'"
+            @click="switchAudience('adult')"
+            class="py-2 rounded-xl text-xs font-bold transition"
+            :class="audience === 'adult' ? 'shadow-sm' : 'opacity-60'"
+            :style="audience === 'adult' ? { backgroundColor: 'var(--card, #ffffff)', color: 'var(--teal, #1d8f76)' } : { color: 'var(--ink-soft, #64748b)' }"
+          >🛡️ Parents</button>
+        </div>
+
         <div class="relative">
           <div
             @click="profileDropdownOpen = !profileDropdownOpen"
@@ -55,8 +83,8 @@
             }"
           >
             <div class="flex items-center space-x-2 truncate">
-              <span class="text-base">{{ selectedProfileObj?.avatar || '🌟' }}</span>
-              <span class="font-bold truncate">{{ selectedProfileObj?.name || 'All Household Profiles' }}</span>
+              <span class="text-base">{{ selectedProfileObj?.avatar || (audience === 'kid' ? '🧒' : '🛡️') }}</span>
+              <span class="font-bold truncate">{{ selectedProfileObj?.name || (audience === 'kid' ? 'All kids' : 'All parents') }}</span>
               <span v-if="selectedProfileObj?.age_band" class="text-[10px] px-1.5 py-0.5 rounded-full border bg-teal-500/10 text-teal-600 border-teal-500/30">
                 {{ selectedProfileObj.age_band }} yrs
               </span>
@@ -92,8 +120,8 @@
               class="p-2 rounded-xl text-xs flex items-center space-x-2 cursor-pointer transition hover:bg-teal-500/10"
               :class="{ 'font-bold text-teal-600': selectedProfileId === 'all' }"
             >
-              <span>🌟</span>
-              <span>All Household Profiles</span>
+              <span>{{ audience === 'kid' ? '🌟' : '👨‍👩‍👧' }}</span>
+              <span>{{ audience === 'kid' ? 'All kids' : 'All parents' }}</span>
             </div>
             <div
               v-for="prof in filteredProfiles"
@@ -106,10 +134,19 @@
                 <span>{{ prof.avatar }}</span>
                 <span class="truncate">{{ prof.name }}</span>
               </div>
-              <span class="text-[10px] text-[#8fb0a3] capitalize">{{ prof.type === 'adult' ? 'Curator' : `${prof.age_band || 'Kid'} yrs` }}</span>
+              <span class="text-[10px] text-[#8fb0a3] capitalize">{{ prof.type === 'adult' ? 'Parent' : `${prof.age_band || 'Kid'} yrs` }}</span>
+            </div>
+            <div v-if="filteredProfiles.length === 0" class="p-2 text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              No {{ audience === 'kid' ? 'kid' : 'parent' }} profiles yet.
             </div>
           </div>
         </div>
+
+        <p class="text-[10px] mt-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          {{ audience === 'kid'
+            ? 'Kid videos appear only in the selected child’s feed (or all kids’ feeds).'
+            : 'Parent videos stay out of every kid feed and appear in the parent library.' }}
+        </p>
       </div>
 
       <!-- 2. URL Input Field -->
@@ -198,8 +235,8 @@
         </div>
       </div>
 
-      <!-- 3. CATEGORIES & POOLS DROPDOWNS (SIDE-BY-SIDE 2-COLUMN) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+      <!-- 3. Video tags -->
+      <div class="grid grid-cols-1 gap-4 mb-6">
         <!-- Categories Searchable Dropdown (Optional) -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
@@ -284,8 +321,8 @@
           </div>
         </div>
 
-        <!-- Pools Searchable Dropdown (Optional) -->
-        <div>
+        <!-- Legacy pool assignments are retained in data but no longer part of the workflow. -->
+        <div v-if="false">
           <div class="flex items-center justify-between mb-1.5">
             <label class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
               Assigned Pools <span class="font-normal text-[10px] lowercase">(optional)</span>
@@ -458,9 +495,22 @@ if (props.initialUrl) {
 const profileDropdownOpen = ref(false);
 const profileSearchQuery = ref('');
 const selectedProfileId = ref('all');
+// Kids and parents are separate audiences: the same modal serves both, but
+// never mixes them in one list.
+const audience = ref('kid');
+
+const switchAudience = (next) => {
+  if (audience.value === next) return;
+  audience.value = next;
+  selectedProfileId.value = 'all';
+  profileSearchQuery.value = '';
+  profileDropdownOpen.value = false;
+};
 
 const availableProfiles = computed(() => {
-  return props.profiles && props.profiles.length > 0 ? props.profiles : authStore.profiles;
+  const profiles = props.profiles && props.profiles.length > 0 ? props.profiles : authStore.profiles;
+  const wantedType = audience.value === 'kid' ? 'child' : 'adult';
+  return profiles.filter(profile => profile.type === wantedType && profile.status !== 'dormant_locked');
 });
 
 const selectedProfileObj = computed(() => {
@@ -477,18 +527,12 @@ const filteredProfiles = computed(() => {
 const selectProfile = (pId) => {
   selectedProfileId.value = pId;
   profileDropdownOpen.value = false;
-  if (pId !== 'all') {
-    const p = availableProfiles.value.find(prof => prof.id === pId);
-    if (p && p.pools && p.pools.length > 0) {
-      selectedPoolIds.value = p.pools.map(pool => pool.id);
-    }
-  }
 };
 
 // Categories State & Dropdown
 const categoryDropdownOpen = ref(false);
 const categorySearchQuery = ref('');
-const selectedTags = ref(['bedtime', 'stem']);
+const selectedTags = ref([]);
 const dynamicCategories = ref([]);
 
 const defaultTags = [
@@ -632,12 +676,18 @@ const submitVideo = async (closeAfter = true) => {
       duration: preview.value?.duration || '00:00',
       author: preview.value?.author || '',
       category_tags: selectedTags.value,
-      target_pool_ids: selectedPoolIds.value,
-      profile_id: selectedProfileId.value !== 'all' ? selectedProfileId.value : undefined
+      target_profile_id: selectedProfileId.value !== 'all' ? selectedProfileId.value : null,
+      target_audience: audience.value === 'kid' ? 'kid' : 'adult'
     });
 
     emit('added');
-    showToast({ title: 'Video added', body: 'Saved to your family library.', tone: 'success' });
+    showToast({
+      title: 'Video added',
+      body: selectedProfileId.value === 'all'
+        ? (audience.value === 'kid' ? 'Available to all age-eligible kids.' : 'Saved to the parent library.')
+        : `Assigned to ${selectedProfileObj.value?.name || 'the selected profile'}.`,
+      tone: 'success'
+    });
 
     if (closeAfter) {
       emit('close');

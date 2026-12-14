@@ -28,7 +28,8 @@
               borderColor: 'var(--sidebar-accent, #1d8f76)'
             }"
           >
-            🛡️
+            <img v-if="brandLogo" :src="brandLogo" alt="Household logo" class="w-full h-full rounded-2xl object-cover" />
+            <span v-else>{{ brandEmoji }}</span>
           </div>
           <div>
             <div class="flex items-center space-x-1.5">
@@ -85,6 +86,21 @@
           <div class="pt-3 pb-1 px-2 text-[10px] font-bold uppercase tracking-wider opacity-60">Manage</div>
 
           <button
+            @click="showKidPreview"
+            class="w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl transition opacity-80 hover:opacity-100 hover:bg-white/5"
+          >
+            <span>👁️</span><span>View as a kid</span>
+          </button>
+
+          <router-link to="/adult" class="w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl transition opacity-80 hover:opacity-100 hover:bg-white/5" @click="mobileMenuOpen = false">
+            <span>▶️</span><span>Watch Mode</span>
+          </router-link>
+
+          <router-link to="/kids" class="w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl transition opacity-80 hover:opacity-100 hover:bg-white/5" @click="mobileMenuOpen = false">
+            <span>🦁</span><span>Tunza Kids App</span>
+          </router-link>
+
+          <button v-if="false"
             @click="activeViewTab = 'pools'"
             :class="[
               'w-full flex items-center justify-between px-3.5 py-2 rounded-xl transition',
@@ -131,65 +147,15 @@
           >
             <div class="flex items-center space-x-2.5"><span>⚙️</span><span>Settings</span></div>
           </button>
+
+          <router-link v-if="authStore.canAccessAdmin" to="/admin" class="w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl text-amber-300 transition hover:bg-white/5" @click="mobileMenuOpen = false">
+            <span>👑</span><span>Admin Console</span>
+          </router-link>
         </nav>
       </div>
 
       <!-- Bottom Tools & Profile Switcher -->
       <div class="space-y-3 pt-4 border-t" :style="{ borderColor: 'var(--line, rgba(255,255,255,0.1))' }">
-        <!-- Palette Theme Switcher in Sidebar -->
-        <div class="flex items-center justify-between px-1">
-          <span class="text-[11px] font-semibold opacity-80" :style="{ color: 'var(--sidebar-ink-soft, #789ab0)' }">Theme Palette</span>
-          <PalettePicker />
-        </div>
-
-        <!-- Superadmin Board Link if owner -->
-        <router-link
-          v-if="authStore.canAccessAdmin"
-          to="/admin"
-          class="w-full flex items-center space-x-2 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-bold transition shadow-sm"
-        >
-          <span>👑</span>
-          <span>Superadmin Board</span>
-        </router-link>
-
-        <!-- Browser Extension & Quick Tools -->
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            @click="showTokenModal = true"
-            class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-emerald-300 transition flex items-center justify-center space-x-1"
-            title="Browser Extension & Shortcut Setup"
-          >
-            <span>🧩</span>
-            <span>Extension</span>
-          </button>
-
-          <button
-            @click="showKidPreview"
-            class="py-2 px-2.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] font-semibold text-teal-200 transition flex items-center justify-center space-x-1"
-          >
-            <span>👁️</span>
-            <span>Kid Stream</span>
-          </button>
-        </div>
-
-        <router-link
-          to="/adult"
-          class="w-full py-2.5 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-[11px] font-bold text-indigo-200 transition flex items-center justify-center gap-1.5"
-          title="Full-screen parent watch mode with playlists and volume"
-        >
-          <span>▶</span>
-          <span>Watch Mode</span>
-        </router-link>
-
-        <router-link
-          to="/kids"
-          class="py-2 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-200 transition flex items-center justify-center gap-1.5"
-          title="Tunza Kids PWA - install link and logistics for kids devices"
-        >
-          <span>🦁</span>
-          <span>Tunza Kids App</span>
-        </router-link>
-
         <!-- Active Parent Profile & Lock -->
         <div class="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/10">
           <div class="flex items-center space-x-2">
@@ -313,7 +279,7 @@
                 </div>
               </div>
               <div class="text-[11px] sm:max-w-[220px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
-                Paste a link, review details, then save. Use <button type="button" class="font-bold underline" :style="{ color: 'var(--teal, #1d8f76)' }" @click="handleAddVideoClick">full form</button> for pools and categories.
+                Paste a link, review details, then add simple tags so the right children can find it.
               </div>
             </div>
           </div>
@@ -322,7 +288,7 @@
           <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
             <div class="flex flex-wrap items-center gap-2.5">
               <!-- POOL DROPDOWN SELECTOR -->
-              <div class="relative" ref="poolDropdownRef">
+              <div v-if="false" class="relative" ref="poolDropdownRef">
                 <button
                   type="button"
                   @click.stop="togglePoolDropdown"
@@ -578,11 +544,8 @@
                   <button type="button" @click="activeViewTab = 'profiles'" class="text-xs font-bold underline" :style="{ color: 'var(--teal, #1d8f76)' }">Manage profiles</button>
                 </div>
                 <div class="rounded-2xl border p-4" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">
-                  <div class="text-xs font-bold mb-1" :style="{ color: pools.length > 0 ? 'var(--teal, #1d8f76)' : 'var(--ink-soft, #64748b)' }">
-                    {{ pools.length > 0 ? '✓' : '2' }} Video pool
-                  </div>
-                  <p class="text-xs mb-3" :style="{ color: 'var(--ink-soft, #64748b)' }">Pools group videos by child, age, or topic.</p>
-                  <button type="button" @click="activeViewTab = 'pools'" class="text-xs font-bold underline" :style="{ color: 'var(--teal, #1d8f76)' }">Manage pools</button>
+                  <div class="text-xs font-bold mb-1" :style="{ color: 'var(--teal, #1d8f76)' }">2 Tags and age</div>
+                  <p class="text-xs mb-3" :style="{ color: 'var(--ink-soft, #64748b)' }">Simple video tags and each child’s age settings shape their stream.</p>
                 </div>
                 <div class="rounded-2xl border p-4" :style="{ borderColor: 'var(--teal, #1d8f76)', backgroundColor: 'var(--accent-soft, rgba(29,143,118,0.08))' }">
                   <div class="text-xs font-bold mb-1" :style="{ color: 'var(--teal, #1d8f76)' }">3 Add first video</div>
@@ -656,6 +619,16 @@
 
                   <!-- Assigned Pools & Categories -->
                   <div class="flex flex-wrap gap-1 mb-2">
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-bold border"
+                      :style="{
+                        backgroundColor: video.target_audience === 'adult' ? 'rgba(99,102,241,0.12)' : video.target_audience === 'kid' ? 'rgba(16,185,129,0.12)' : 'var(--paper, #f8fafc)',
+                        color: video.target_audience === 'adult' ? '#4f46e5' : video.target_audience === 'kid' ? '#059669' : 'var(--ink-soft, #64748b)',
+                        borderColor: 'var(--line, #e2e8f0)'
+                      }"
+                    >
+                      {{ video.target_audience === 'adult' ? '🛡️ Parent' : video.target_audience === 'kid' ? '🧒 Kid' : '🌍 Shared' }}
+                    </span>
                     <span
                       v-for="p in video.pools"
                       :key="p.id"
@@ -854,7 +827,7 @@
         </div>
 
         <!-- VIEW 3: MANAGE POOLS -->
-        <div v-else-if="activeViewTab === 'pools'" class="space-y-6">
+        <div v-else-if="false && activeViewTab === 'pools'" class="space-y-6">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-bold" :style="{ color: 'var(--ink, #12233a)' }">
@@ -1342,9 +1315,86 @@
               <span>Household Settings</span>
             </h3>
             <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">
-              Device-level controls that sync to every kid screen on this account
+              Personalize your parent workspace and manage household controls.
             </p>
           </div>
+
+          <!-- Household branding -->
+          <section class="rounded-2xl border p-5 space-y-4 shadow-sm" :style="{ backgroundColor: 'var(--card, #ffffff)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }">
+            <div>
+              <h4 class="text-sm font-bold">Curator logo</h4>
+              <p class="mt-1 text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Choose an icon or upload a logo image for your household.</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border text-3xl" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">
+                <img v-if="brandLogo" :src="brandLogo" alt="Logo preview" class="h-full w-full object-cover" />
+                <span v-else>{{ brandEmoji }}</span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-semibold">{{ billingForm.household_name || 'Your household' }}</p>
+                <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">This appears at the top of the parent sidebar.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2" aria-label="Choose a logo icon">
+              <button v-for="emoji in brandEmojiOptions" :key="emoji" type="button" @click="brandEmoji = emoji; brandLogo = ''" :aria-pressed="brandEmoji === emoji && !brandLogo" class="grid h-10 w-10 place-items-center rounded-xl border text-xl transition hover:scale-105" :style="{ borderColor: brandEmoji === emoji && !brandLogo ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)', backgroundColor: brandEmoji === emoji && !brandLogo ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--paper, #f8fafc)' }">{{ emoji }}</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input ref="brandLogoInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="handleBrandLogoFile" />
+              <button type="button" @click="brandLogoInput?.click()" class="rounded-xl border px-3 py-2 text-xs font-semibold transition hover:opacity-80" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">Upload logo</button>
+              <button v-if="brandLogo" type="button" @click="brandLogo = ''" class="rounded-xl border px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50" :style="{ borderColor: 'var(--line, #e2e8f0)' }">Use icon instead</button>
+              <span class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">PNG, JPG, or WebP · up to 1 MB</span>
+            </div>
+            <p v-if="brandError" role="alert" class="text-xs text-rose-600">{{ brandError }}</p>
+            <div class="flex items-center gap-3">
+              <button type="button" @click="saveBranding" :disabled="savingBranding" class="rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-60" :style="{ backgroundColor: 'var(--accent-primary, #1d8f76)' }">{{ savingBranding ? 'Saving…' : 'Save logo' }}</button>
+              <span v-if="brandingSaved" role="status" class="text-xs font-semibold text-emerald-600">Saved ✓</span>
+            </div>
+          </section>
+
+          <!-- Parent PIN for leaving child mode -->
+          <section class="rounded-2xl border p-5 space-y-4 shadow-sm" :style="{ backgroundColor: 'var(--card, #ffffff)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }">
+            <div>
+              <h4 class="text-sm font-bold">Parent PIN</h4>
+              <p class="mt-1 text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Use this 4-digit PIN on the child screen to open parent controls or switch back to the parent account. It is separate from your sign-in password.</p>
+              <p class="mt-2 text-[11px] font-semibold" :class="parentPinHasPin ? 'text-emerald-600' : 'text-amber-600'">{{ parentPinHasPin ? 'PIN is set' : 'PIN is not set yet' }}</p>
+            </div>
+            <label v-if="parentPinHasPin" class="block text-xs font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              Confirm with your account password
+              <input v-model="parentPinForm.currentPassword" :type="showParentPinValues ? 'text' : 'password'" autocomplete="current-password" :required="parentPinHasPin" class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
+            </label>
+            <p v-else class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">No account password needed for first-time PIN setup.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                New 4-digit PIN
+                <input v-model="parentPinForm.newPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
+              </label>
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                Confirm new PIN
+                <input v-model="parentPinForm.confirmPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
+              </label>
+            </div>
+            <label class="flex items-center gap-2 text-xs cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              <input v-model="showParentPinValues" type="checkbox" class="rounded" />
+              {{ parentPinHasPin ? 'Show password and PIN' : 'Show PIN' }}
+            </label>
+            <p v-if="parentPinError" role="alert" class="text-xs text-rose-600">{{ parentPinError }}</p>
+            <div class="flex items-center gap-3">
+              <button type="button" @click="saveParentPin" :disabled="savingParentPin" class="rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-60" :style="{ backgroundColor: 'var(--accent-primary, #1d8f76)' }">{{ savingParentPin ? 'Saving…' : parentPinHasPin ? 'Update parent PIN' : 'Set parent PIN' }}</button>
+              <span v-if="parentPinSaved" role="status" class="text-xs font-semibold text-emerald-600">Saved ✓</span>
+            </div>
+          </section>
+
+          <!-- Appearance and parent tools -->
+          <section class="rounded-2xl border p-5 space-y-4 shadow-sm" :style="{ backgroundColor: 'var(--card, #ffffff)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }">
+            <div>
+              <h4 class="text-sm font-bold">Appearance &amp; tools</h4>
+              <p class="mt-1 text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Choose your workspace colors and open the browser extension setup.</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <PalettePicker />
+              <button type="button" @click="showTokenModal = true" class="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-80" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">🧩 Set up extension</button>
+            </div>
+          </section>
 
           <!-- Toddler Screen Lock -->
           <div
@@ -1565,7 +1615,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { Plus, Search, Play, Trash2, LogOut, Loader2, Pencil, ChevronDown, Share2 } from 'lucide-vue-next';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../services/api';
@@ -1584,6 +1634,7 @@ import InvoiceModal from '../components/InvoiceModal.vue';
 import CancelSubscriptionModal from '../components/CancelSubscriptionModal.vue';
 import DeleteAccountModal from '../components/DeleteAccountModal.vue';
 
+const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
@@ -1665,6 +1716,19 @@ const videos = ref([]);
 const pools = ref([]);
 const categories = ref([]);
 const profiles = ref([]);
+const brandEmojiOptions = ['🛡️', '🦁', '🌿', '⭐', '🧩', '🎨', '📚', '🌈', '🐘', '🦉'];
+const brandEmoji = ref('🛡️');
+const brandLogo = ref('');
+const brandLogoInput = ref(null);
+const savingBranding = ref(false);
+const brandingSaved = ref(false);
+const brandError = ref('');
+const parentPinHasPin = ref(false);
+const parentPinForm = ref({ currentPassword: '', newPin: '', confirmPin: '' });
+const showParentPinValues = ref(false);
+const savingParentPin = ref(false);
+const parentPinSaved = ref(false);
+const parentPinError = ref('');
 const loading = ref(true);
 
 const showAddModal = ref(false);
@@ -1756,7 +1820,88 @@ const kidLockSaved = ref(false);
 
 async function openSettingsTab() {
   activeViewTab.value = 'settings';
-  await Promise.all([loadKidLockSetting(), loadHouseholdCode()]);
+  await Promise.all([loadKidLockSetting(), loadHouseholdCode(), loadBranding(), loadParentPinStatus()]);
+}
+
+async function loadParentPinStatus() {
+  try {
+    const result = await api.getParentPinStatus();
+    parentPinHasPin.value = Boolean(result?.has_pin);
+  } catch (err) {
+    parentPinError.value = err.message || 'Could not load parent PIN settings.';
+  }
+}
+
+async function saveParentPin() {
+  parentPinError.value = '';
+  parentPinSaved.value = false;
+  if (!/^\d{4}$/.test(parentPinForm.value.newPin)) {
+    parentPinError.value = 'Choose exactly 4 digits for the parent PIN.';
+    return;
+  }
+  if (parentPinForm.value.newPin !== parentPinForm.value.confirmPin) {
+    parentPinError.value = 'The new PINs do not match.';
+    return;
+  }
+  savingParentPin.value = true;
+  try {
+    await api.saveParentPin(parentPinForm.value.currentPassword, parentPinForm.value.newPin);
+    parentPinHasPin.value = true;
+    parentPinSaved.value = true;
+    parentPinForm.value = { currentPassword: '', newPin: '', confirmPin: '' };
+    showToast({ title: 'Parent PIN saved', body: 'Use it to return from the child screen.', tone: 'success' });
+  } catch (err) {
+    parentPinError.value = err.message || 'Could not save parent PIN.';
+  } finally {
+    savingParentPin.value = false;
+  }
+}
+
+async function loadBranding() {
+  try {
+    const result = await api.getAccountBranding();
+    brandEmoji.value = brandEmojiOptions.includes(result?.brand_emoji) ? result.brand_emoji : '🛡️';
+    brandLogo.value = result?.brand_logo || '';
+  } catch (err) {
+    console.error('Error loading account branding:', err);
+  }
+}
+
+function handleBrandLogoFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    brandError.value = 'Choose a PNG, JPG, or WebP image.';
+    return;
+  }
+  if (file.size > 1024 * 1024) {
+    brandError.value = 'Choose an image smaller than 1 MB.';
+    return;
+  }
+  brandError.value = '';
+  brandingSaved.value = false;
+  const reader = new FileReader();
+  reader.onload = () => { brandLogo.value = String(reader.result || ''); };
+  reader.onerror = () => { brandError.value = 'Could not read this image. Try another file.'; };
+  reader.readAsDataURL(file);
+}
+
+async function saveBranding() {
+  savingBranding.value = true;
+  brandError.value = '';
+  brandingSaved.value = false;
+  try {
+    const result = await api.saveAccountBranding({ brand_emoji: brandEmoji.value, brand_logo: brandLogo.value || null });
+    brandEmoji.value = result.brand_emoji || '🛡️';
+    brandLogo.value = result.brand_logo || '';
+    brandingSaved.value = true;
+    showToast({ title: 'Curator logo saved', tone: 'success' });
+  } catch (err) {
+    brandError.value = err.message || 'Could not save your logo.';
+  } finally {
+    savingBranding.value = false;
+  }
 }
 
 const householdCode = ref('');
@@ -1867,6 +2012,7 @@ onMounted(async () => {
     router.push('/');
     return;
   }
+  if (route.query.setup === 'pin') await openSettingsTab();
   await loadAllData();
 });
 
@@ -1878,15 +2024,18 @@ const onChildSaved = async (msg = 'Saved') => {
 const loadAllData = async () => {
   loading.value = true;
   try {
-    const [vidsData, poolsData, profsData, catsData] = await Promise.all([
+    const [vidsData, poolsData, profsData, catsData, brandingData] = await Promise.all([
       api.getVideos(),
       api.getPools(),
       api.getProfiles(),
-      api.getCategories().catch(() => [])
+      api.getCategories().catch(() => []),
+      api.getAccountBranding().catch(() => null)
     ]);
     videos.value = vidsData;
     pools.value = poolsData;
     profiles.value = profsData;
+    brandEmoji.value = brandEmojiOptions.includes(brandingData?.brand_emoji) ? brandingData.brand_emoji : '🛡️';
+    brandLogo.value = brandingData?.brand_logo || '';
     categories.value = catsData && catsData.length > 0 ? catsData : [
       { id: 'cat_stem', name: 'STEM & Tech', slug: 'stem', icon: '🔬', video_count: 0 },
       { id: 'cat_cartoons', name: 'Stories & Animation', slug: 'cartoons', icon: '🎨', video_count: 0 },
@@ -2090,10 +2239,13 @@ const deleteProfile = async (profile) => {
 };
 
 const showKidPreview = () => {
-  const child = profiles.value.find(p => p.type === 'child') || profiles.value[0];
-  if (child) {
-    authStore.selectProfile(child);
+  const child = profiles.value.find(p => p.type === 'child');
+  if (!child) {
+    activeViewTab.value = 'profiles';
+    showToast({ title: 'Add a child profile first', tone: 'info' });
+    return;
   }
+  authStore.selectProfile(child);
   router.push('/kid');
 };
 

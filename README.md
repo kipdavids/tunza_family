@@ -3,7 +3,7 @@
 **Family video, made safe.** Tunza is a parent-curated video platform for households: parents approve exactly which videos their kids can watch, and kids get a calm, algorithm-free feed built only from that list.
 
 - **Live app:** https://tunza-topaz.vercel.app/
-- **Full documentation:** [TUNZA_SITE_GUIDE.md](TUNZA_SITE_GUIDE.md)
+- **Full documentation:** [docs/TUNZA_SITE_GUIDE.md](docs/TUNZA_SITE_GUIDE.md)
 
 ---
 
@@ -66,6 +66,13 @@ npm start
 
 Open the app at `https://localhost:4322/` (the dev server uses a self-signed certificate).
 
+Build and test:
+
+```bash
+npm run build   # production bundle
+npm test        # unit tests
+```
+
 ### Environment
 
 Create the server environment file as needed:
@@ -99,9 +106,10 @@ extension/      Chrome MV3 "Send to Tunza" browser extension
 ## Deploy
 
 - **Vercel:** `npx vercel --prod` (builds with `npm run build`; the API runs as a serverless function).
-- **cPanel:** `node package_build.cjs` produces the frontend/backend/all-in-one zips. See [DEPLOYMENT.md](DEPLOYMENT.md) and [OPTION_B_SIMPLE.md](OPTION_B_SIMPLE.md).
+- **cPanel:** `npm run package` produces the frontend/backend/all-in-one zips. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Notes
 
 - Built with care for children and parents, with a strong emphasis on accessibility, calm design, and a kid-safe experience.
-- Product specification: [tunza-specs.md](tunza-specs.md).
+- Product specification: [docs/](docs/).
+- License: [MIT](LICENSE).

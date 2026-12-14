@@ -3,6 +3,8 @@ import { createPinia } from 'pinia';
 import router from './router';
 import App from './App.vue';
 import { installCommandFallback, prefersReducedMotion, startViewTransition } from './services/mwg';
+import { api, session } from './services/api';
+import { useAuthStore } from './stores/authStore';
 import './styles/main.css';
 
 const app = createApp(App);
@@ -35,6 +37,52 @@ router.beforeResolve(async (to, from) => {
 });
 
 app.use(pinia);
+const authStore = useAuthStore(pinia);
+router.beforeEach(async (to) => {
+  const protectedRoute = ['/profiles', '/curator', '/kid', '/adult', '/admin'].includes(to.path);
+  const token = session.token();
+  if (!token) {
+    if (protectedRoute) return to.path === '/kid' ? '/' : '/auth?mode=login';
+    return true;
+  }
+
+  try {
+    const result = await api.getSession();
+    if (result.session?.role === 'kid') {
+      authStore.user = null;
+      authStore.profiles = [];
+      if (result.profile) authStore.selectProfile(result.profile);
+      if (['/curator', '/profiles', '/adult', '/admin'].includes(to.path)) return '/kid';
+    } else {
+      const accountId = result.account?.id;
+      if (!accountId || (authStore.user?.account_id && authStore.user.account_id !== accountId)) {
+        authStore.logout();
+        return protectedRoute ? '/auth?mode=login' : true;
+      }
+      authStore.user = {
+        ...(authStore.user || {}),
+        ...(result.user || {}),
+        account_id: accountId,
+        name: result.user?.name || result.account?.name || 'Parent',
+        plan: authStore.user?.plan || 'free',
+        is_admin: Number(result.user?.is_admin) || 0
+      };
+      authStore.isAdmin = Number(authStore.user.is_admin) === 1;
+      authStore.closeAuthWizard();
+      if (to.path === '/admin' && !authStore.canAccessAdmin) return '/curator';
+      // Parent auth survives in localStorage, but curator unlock is tab-scoped.
+      // A verified parent session is enough to enter the parent dashboard in a new tab.
+      if (to.path === '/curator') {
+        authStore.isCuratorUnlocked = true;
+        sessionStorage.setItem('tunza_curator_unlocked', 'true');
+      }
+    }
+    return true;
+  } catch (_) {
+    authStore.logout();
+    return protectedRoute ? (to.path === '/kid' ? '/' : '/auth?mode=login') : true;
+  }
+});
 app.use(router);
 
 app.mount('#app');

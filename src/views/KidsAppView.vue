@@ -70,7 +70,7 @@
       <div v-if="mode==='parent'" class="panel">
         <div class="parent-actions">
           <button class="action primary" @click="goParentAccount">Sign in with account</button>
-          <button v-if="hasAccountContext" class="action" @click="showParentPin = !showParentPin">Sign in with PIN</button>
+          <button v-if="false && hasAccountContext" class="action" @click="showParentPin = !showParentPin">Sign in with PIN</button>
           <button class="action" @click="goParentRegister">Create a parent account</button>
         </div>
 
@@ -126,7 +126,7 @@
           <button class="action" @click="closeKidModal">Cancel</button>
           <button class="action primary" :disabled="kidBusy" @click="submitKidLogin">{{ kidBusy ? '...' : 'Enter' }}</button>
         </div>
-        <button class="link-btn ask" :disabled="kidBusy" @click="askParent">Forgot password? Ask parent</button>
+        <p class="link-btn ask">Ask a parent to reset this password from your profile settings.</p>
         <div v-if="askStatus" class="ask-status">{{ askStatus }}</div>
       </div>
     </div>
@@ -155,7 +155,7 @@ const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
 const loading = ref(true);
-const mode = ref('kid');
+const mode = ref('parent');
 
 const kidModal = ref(false);
 const kidTarget = ref(null);

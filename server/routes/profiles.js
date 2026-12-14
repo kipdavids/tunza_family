@@ -1,14 +1,16 @@
 ﻿const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { db } = require('../db');
 const { createSession } = require('../lib/session');
+const pinAttemptWindow = new Map();
 
 // Account context comes from the session middleware, an explicit header/query,
 // or nothing. It is NEVER a hard-coded household: a stranger must not see
 // another family's profiles.
 function accountIdFrom(req) {
-  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || null;
+  return req.session?.account_id || null;
 }
 
 async function accountIdFromHouseholdCode(code) {
@@ -24,7 +26,7 @@ async function accountIdFromHouseholdCode(code) {
 router.get('/', async (req, res) => {
   try {
     const accountId = accountIdFrom(req);
-    if (!accountId) return res.json([]);
+    if (!accountId) return res.status(401).json({ error: 'Sign in to view family profiles.' });
 
     // Check account subscription status
     const subRes = await db.execute({
@@ -46,7 +48,7 @@ router.get('/', async (req, res) => {
     let sql = `
       SELECT id, account_id, name, avatar, type, COALESCE(role, CASE WHEN type = 'adult' THEN 'secondary_guardian' ELSE 'child' END) as role,
              COALESCE(status, 'active') as status, age_band, personal_playlist_id, preferences, COALESCE(notes, '') as notes,
-             CASE WHEN pin_hash IS NOT NULL AND pin_hash != '' THEN 1 ELSE 0 END as has_pin,
+             CASE WHEN pin_hash IS NOT NULL AND pin_hash != '' AND (type != 'adult' OR COALESCE(pin_rev, '') != '') THEN 1 ELSE 0 END as has_pin,
              COALESCE(pin_rev, '') as pin_rev,
              username,
              CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END as has_password,
@@ -73,22 +75,14 @@ router.get('/', async (req, res) => {
         }
       }
 
-      // Get assigned pools
-      const poolsRes = await db.execute({
-        sql: `
-          SELECT p.id, p.name, p.is_shared, p.is_personal
-          FROM pools p
-          JOIN profile_pools pp ON p.id = pp.pool_id
-          WHERE pp.profile_id = ?
-        `,
-        args: [prof.id]
-      });
-
+      let preferences = {};
+      try { preferences = typeof prof.preferences === 'string' ? JSON.parse(prof.preferences || '{}') : (prof.preferences || {}); } catch (_) {}
       profiles.push({
         ...prof,
+        preferences,
         status: currentStatus,
         is_dormant: currentStatus === 'dormant_locked',
-        pools: poolsRes.rows
+        pools: []
       });
     }
 
@@ -100,6 +94,53 @@ router.get('/', async (req, res) => {
 });
 
 // POST /api/profiles/verify-pin - profile PIN verification (adult or kid)
+// A parent switch always checks the primary parent profile server-side. This
+// avoids relying on whichever adult profile happens to appear first in UI state.
+router.post('/verify-parent-pin', async (req, res) => {
+  try {
+    const accountId = req.session?.account_id;
+    const pin = String(req.body?.pin || '');
+    if (!accountId) return res.status(401).json({ error: 'Sign in to switch to parent mode.' });
+    if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: 'Enter your 4-digit Parent PIN.' });
+
+    const result = await db.execute({
+      sql: `SELECT id, account_id, name, avatar, type, pin_hash, COALESCE(pin_rev, '') AS pin_rev, role
+            FROM profiles WHERE account_id = ? AND type = 'adult'
+            ORDER BY CASE WHEN role = 'primary_owner' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+      args: [accountId]
+    });
+    const profile = result.rows[0];
+    if (!profile || !profile.pin_hash || !profile.pin_rev) {
+      return res.status(409).json({ error: 'Parent PIN is not set. Set one in Parent Settings first.' });
+    }
+
+    const attemptKey = `${accountId}:${profile.id}`;
+    const now = Date.now();
+    let attempts = pinAttemptWindow.get(attemptKey);
+    if (!attempts || now - attempts.startedAt >= 15 * 60 * 1000) {
+      attempts = { startedAt: now, failures: 0 };
+      pinAttemptWindow.set(attemptKey, attempts);
+    }
+    if (attempts.failures >= 5) {
+      return res.status(429).json({ error: 'Too many PIN attempts. Try again in 15 minutes.' });
+    }
+
+    if (!(await bcrypt.compare(pin, profile.pin_hash))) {
+      attempts.failures += 1;
+      return res.status(401).json({ error: 'Incorrect Parent PIN. Please try again.' });
+    }
+
+    pinAttemptWindow.delete(attemptKey);
+    res.json({
+      success: true,
+      profile: { id: profile.id, account_id: profile.account_id, name: profile.name, avatar: profile.avatar, type: profile.type, role: profile.role }
+    });
+  } catch (err) {
+    console.error('Error verifying parent PIN:', err);
+    res.status(500).json({ error: 'Could not verify the Parent PIN.' });
+  }
+});
+
 router.post('/verify-pin', async (req, res) => {
   try {
     const { profile_id, pin } = req.body;
@@ -108,7 +149,7 @@ router.post('/verify-pin', async (req, res) => {
     }
 
     const result = await db.execute({
-      sql: `SELECT id, name, avatar, type, pin_hash FROM profiles WHERE id = ?`,
+      sql: `SELECT id, account_id, name, avatar, type, pin_hash, COALESCE(pin_rev, '') AS pin_rev FROM profiles WHERE id = ?`,
       args: [profile_id]
     });
 
@@ -117,14 +158,38 @@ router.post('/verify-pin', async (req, res) => {
     }
 
     const profile = result.rows[0];
+    // A child session may verify an adult profile in its own household to
+    // switch back to parent mode. It still cannot verify another child.
+    if (req.session?.role === 'kid' && req.session.profile_id !== profile.id && profile.type !== 'adult') {
+      return res.status(403).json({ error: 'A child device can only open its signed-in profile.' });
+    }
+    if (!req.session?.account_id || req.session.account_id !== profile.account_id) {
+      return res.status(401).json({ error: 'Sign in to verify a family profile.' });
+    }
+    if (profile.type === 'adult' && (!profile.pin_hash || !profile.pin_rev)) {
+      return res.status(409).json({ error: 'Parent PIN is not set. Set one in Parent Settings first.' });
+    }
     if (!profile.pin_hash) {
       return res.json({ success: true, message: 'No PIN set for this profile' });
     }
 
+    const attemptKey = `${profile.account_id}:${profile.id}`;
+    const now = Date.now();
+    let attempts = pinAttemptWindow.get(attemptKey);
+    if (!attempts || now - attempts.startedAt >= 15 * 60 * 1000) {
+      attempts = { startedAt: now, failures: 0 };
+      pinAttemptWindow.set(attemptKey, attempts);
+    }
+    if (attempts.failures >= 5) {
+      return res.status(429).json({ error: 'Too many PIN attempts. Try again in 15 minutes.' });
+    }
+
     const isMatch = await bcrypt.compare(String(pin), profile.pin_hash);
     if (!isMatch) {
+      attempts.failures += 1;
       return res.status(401).json({ error: 'Invalid PIN. Access denied.' });
     }
+    pinAttemptWindow.delete(attemptKey);
 
     res.json({
       success: true,
@@ -145,13 +210,16 @@ router.post('/verify-pin', async (req, res) => {
 // POST /api/profiles - create or update profile
 router.post('/', async (req, res) => {
   try {
+    if (!req.session?.account_id || req.session.role === 'kid') {
+      return res.status(401).json({ error: 'A parent account is required to manage profiles.' });
+    }
     const { id, account_id, name, avatar = '🧒', type = 'child', role, age_band = null, pin = null, password = null, username = null, preferences = {}, notes = '', assigned_pool_ids = [] } = req.body;
 
     if (!name) {
       return res.status(400).json({ error: 'Profile name is required' });
     }
 
-    const targetAccountId = account_id || req.headers['x-account-id'] || req.session?.account_id;
+    const targetAccountId = req.session.account_id;
     if (!targetAccountId) return res.status(400).json({ error: 'Account context is required to create a profile' });
     const computedRole = role || (type === 'adult' ? 'secondary_guardian' : 'child');
 
@@ -185,8 +253,8 @@ router.post('/', async (req, res) => {
     let profileExists = false;
     if (id) {
       const checkRes = await db.execute({
-        sql: `SELECT id FROM profiles WHERE id = ?`,
-        args: [id]
+        sql: `SELECT id FROM profiles WHERE id = ? AND account_id = ?`,
+        args: [id, targetAccountId]
       });
       profileExists = checkRes.rows.length > 0;
     }
@@ -200,8 +268,8 @@ router.post('/', async (req, res) => {
       if (pinHash) { updateSql += `, pin_hash = ?, pin_rev = ?`; updateArgs.push(pinHash, pinRev); }
       if (normUsername !== null) { updateSql += `, username = ?`; updateArgs.push(normUsername); }
       if (passwordHash) { updateSql += `, password_hash = ?, password_rev = ?`; updateArgs.push(passwordHash, passwordRev); }
-      updateSql += ` WHERE id = ?`;
-      updateArgs.push(profileId);
+      updateSql += ` WHERE id = ? AND account_id = ?`;
+      updateArgs.push(profileId, targetAccountId);
       await db.execute({ sql: updateSql, args: updateArgs });
     } else {
       // Insert new or restore
@@ -209,45 +277,6 @@ router.post('/', async (req, res) => {
         sql: `INSERT OR REPLACE INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash, pin_rev, username, password_hash, password_rev, preferences, notes) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [profileId, targetAccountId, name, avatar, type, computedRole, age_band, pinHash, pinRev || '', normUsername, passwordHash, passwordRev || '', prefStr, notes || '']
       });
-    }
-
-    // Update pool assignments safely
-    let poolsToAssign = assigned_pool_ids && Array.isArray(assigned_pool_ids) ? [...assigned_pool_ids] : [];
-    if (poolsToAssign.length === 0 && type === 'child') {
-      // Auto-assign default general pool and calibrated age-band pool
-      poolsToAssign.push('pool_general');
-      if (['0-2', '0-4'].includes(age_band)) {
-        poolsToAssign.push('pool_toddler');
-      } else if (['9-12'].includes(age_band)) {
-        poolsToAssign.push('pool_tweens');
-      } else if (['13-17', '13+'].includes(age_band)) {
-        poolsToAssign.push('pool_teens');
-      } else {
-        poolsToAssign.push('pool_kids');
-      }
-    }
-
-    if (poolsToAssign.length > 0) {
-      try {
-        await db.execute({
-          sql: `DELETE FROM profile_pools WHERE profile_id = ?`,
-          args: [profileId]
-        });
-        for (const poolId of poolsToAssign) {
-          if (!poolId) continue;
-          // Ensure pool exists before linking
-          await db.execute({
-            sql: `INSERT OR IGNORE INTO pools (id, account_id, name, description, is_shared, is_personal) VALUES (?, ?, 'Family Pool', 'Curated videos', 1, 0)`,
-            args: [poolId, targetAccountId]
-          });
-          await db.execute({
-            sql: `INSERT OR REPLACE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
-            args: [profileId, poolId]
-          });
-        }
-      } catch (poolErr) {
-        console.warn('Warning updating pool assignments:', poolErr.message);
-      }
     }
 
     res.status(201).json({
@@ -263,17 +292,22 @@ router.post('/', async (req, res) => {
 // POST /api/profiles/:id/quick-approve - parent approves content on kid device without leaving kid mode
 router.post('/:id/quick-approve', async (req, res) => {
   try {
+    if (!req.session?.account_id || req.session.role === 'kid') {
+      return res.status(401).json({ error: 'A signed-in parent is required.' });
+    }
     const { id } = req.params;
     const { pin, video_url } = req.body;
 
     // Verify parent PIN first
     const adultRes = await db.execute({
-      sql: `SELECT id, pin_hash FROM profiles WHERE type = 'adult' LIMIT 1`
+      sql: `SELECT id, pin_hash, COALESCE(pin_rev, '') AS pin_rev FROM profiles WHERE account_id = ? AND type = 'adult' ORDER BY CASE WHEN role = 'primary_owner' THEN 0 ELSE 1 END LIMIT 1`,
+      args: [req.session.account_id]
     });
     if (adultRes.rows.length === 0) {
       return res.status(400).json({ error: 'No adult profile found.' });
     }
     const adult = adultRes.rows[0];
+    if (!adult.pin_rev) return res.status(409).json({ error: 'Set a Parent PIN in Settings before approving content from a child device.' });
     const match = await bcrypt.compare(String(pin || ''), adult.pin_hash || '');
     if (!match) {
       return res.status(401).json({ error: 'Incorrect Parent PIN.' });
@@ -281,29 +315,16 @@ router.post('/:id/quick-approve', async (req, res) => {
 
     // Get child profile
     const childRes = await db.execute({
-      sql: `SELECT * FROM profiles WHERE id = ?`,
-      args: [id]
+      sql: `SELECT * FROM profiles WHERE id = ? AND account_id = ? AND type = 'child'`,
+      args: [id, req.session.account_id]
     });
     if (childRes.rows.length === 0) {
       return res.status(404).json({ error: 'Child profile not found.' });
     }
     const child = childRes.rows[0];
-
-    // Determine age pool
-    let agePoolId = 'pool_kids';
-    if (['0-2', '0-4'].includes(child.age_band)) agePoolId = 'pool_toddler';
-    else if (['9-12', '6-9'].includes(child.age_band)) agePoolId = 'pool_tweens';
-    else if (['13-17', '13+'].includes(child.age_band)) agePoolId = 'pool_teens';
-
-    // Assign pools if not already assigned
-    await db.execute({
-      sql: `INSERT OR IGNORE INTO profile_pools (profile_id, pool_id) VALUES (?, 'pool_general')`,
-      args: [id]
-    });
-    await db.execute({
-      sql: `INSERT OR IGNORE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
-      args: [id, agePoolId]
-    });
+    let childPreferences = {};
+    try { childPreferences = typeof child.preferences === 'string' ? JSON.parse(child.preferences || '{}') : (child.preferences || {}); } catch (_) {}
+    const childTags = Array.isArray(childPreferences.tags) ? childPreferences.tags : [];
 
     // If custom video URL provided, parse and add it
     if (video_url && video_url.trim()) {
@@ -322,18 +343,10 @@ router.post('/:id/quick-approve', async (req, res) => {
         args: [
           videoId, child.account_id, trimmed, platform, ytId,
           'Parent Approved Video', thumb, 'Curated', 'Approved by Parent',
-          JSON.stringify(['parent-approved', 'family']), child.age_band, child.age_band, adult.id
+          JSON.stringify([...new Set([...childTags, 'parent-approved', 'family'])]), child.age_band, child.age_band, adult.id
         ]
       });
 
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO video_pools (video_id, pool_id) VALUES (?, ?)`,
-        args: [videoId, agePoolId]
-      });
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO video_pools (video_id, pool_id) VALUES (?, 'pool_general')`,
-        args: [videoId]
-      });
     }
 
     res.json({
@@ -354,16 +367,18 @@ router.post('/:id/quick-approve', async (req, res) => {
 // non-sensitive fields are returned.
 router.get('/kids', async (req, res) => {
   try {
-    let accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    let accountId = req.session?.account_id || null;
     if (!accountId) accountId = await accountIdFromHouseholdCode(req.query.household_code);
     if (!accountId) return res.json([]);
+    const onlyChild = req.session?.role === 'kid' ? req.session.profile_id : null;
     const rows = await db.execute({
       sql: `SELECT id, account_id, name, avatar, age_band, username,
                    CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END as has_password
             FROM profiles
             WHERE account_id = ? AND type = 'child' AND COALESCE(status, 'active') != 'dormant_locked'
+              AND (? IS NULL OR id = ?)
             ORDER BY created_at ASC`,
-      args: [accountId]
+      args: [accountId, onlyChild, onlyChild]
     });
     res.json(rows.rows);
   } catch (err) {
@@ -375,8 +390,8 @@ router.get('/kids', async (req, res) => {
 // POST /api/profiles/kid-login - kid signs in with username + password
 router.post('/kid-login', async (req, res) => {
   try {
-    const { username, password, account_id, household_code } = req.body;
-    let accountId = account_id || req.headers['x-account-id'] || req.session?.account_id || null;
+    const { username, password, household_code } = req.body;
+    let accountId = req.session?.account_id || null;
     if (!accountId && household_code) accountId = await accountIdFromHouseholdCode(household_code);
     if (!accountId) return res.status(400).json({ error: 'Household code is required the first time you sign in on this device.' });
     if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
@@ -388,6 +403,9 @@ router.post('/kid-login', async (req, res) => {
     });
     if (result.rows.length === 0) return res.status(401).json({ error: 'Wrong username or password.' });
     const profile = result.rows[0];
+    if (req.session?.role === 'kid' && req.session.profile_id !== profile.id) {
+      return res.status(403).json({ error: 'A child device can only open its signed-in profile.' });
+    }
     if (!profile.password_hash) return res.status(401).json({ error: 'No password set for this profile. Ask your parent.' });
     const ok = await bcrypt.compare(String(password), profile.password_hash);
     if (!ok) return res.status(401).json({ error: 'Wrong username or password.' });
@@ -418,17 +436,18 @@ router.post('/kid-login', async (req, res) => {
 router.post('/:id/ask-parent', async (req, res) => {
   try {
     const { id } = req.params;
-    let accountId = req.body.account_id || req.headers['x-account-id'] || req.session?.account_id || null;
+    let accountId = req.session?.account_id || null;
     if (!accountId && req.body.household_code) accountId = await accountIdFromHouseholdCode(req.body.household_code);
     if (!accountId) return res.status(400).json({ error: 'Household code is required.' });
     const prof = await db.execute({ sql: `SELECT id, account_id, name FROM profiles WHERE id = ? AND account_id = ?`, args: [id, accountId] });
     if (prof.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+    if (req.session?.role === 'kid' && req.session.profile_id !== id) return res.status(403).json({ error: 'A child device can only request help for its own profile.' });
     // reuse recent pending request if any
     const existing = await db.execute({ sql: `SELECT id, status, created_at FROM kid_login_requests WHERE profile_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, args: [id] });
     if (existing.rows.length > 0) {
       return res.json({ success: true, request: existing.rows[0], profile_name: prof.rows[0].name });
     }
-    const reqId = 'klr_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+    const reqId = 'klr_' + crypto.randomBytes(24).toString('hex');
     await db.execute({ sql: `INSERT INTO kid_login_requests (id, account_id, profile_id, status) VALUES (?, ?, ?, 'pending')`, args: [reqId, accountId, id] });
     res.json({ success: true, request: { id: reqId, status: 'pending' }, profile_name: prof.rows[0].name });
   } catch (err) {
@@ -440,8 +459,8 @@ router.post('/:id/ask-parent', async (req, res) => {
 // GET /api/profiles/login-requests?account_id=...
 router.get('/login-requests/list', async (req, res) => {
   try {
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
-    if (!accountId) return res.json([]);
+    const accountId = req.session?.role === 'parent' ? req.session.account_id : null;
+    if (!accountId) return res.status(401).json({ error: 'A signed-in parent is required.' });
     const r = await db.execute({
       sql: `SELECT r.id, r.profile_id, r.status, r.created_at, p.name as profile_name, p.avatar, p.username, p.age_band
             FROM kid_login_requests r JOIN profiles p ON p.id = r.profile_id
@@ -476,16 +495,13 @@ router.get('/login-requests/:id', async (req, res) => {
 // POST /api/profiles/login-requests/:id/approve - parent approves with PIN
 router.post('/login-requests/:id/approve', async (req, res) => {
   try {
-    const { parent_profile_id, pin } = req.body;
-    if (!parent_profile_id || !pin) return res.status(400).json({ error: 'Parent profile and PIN required' });
-    const parent = await db.execute({ sql: `SELECT id, pin_hash, type FROM profiles WHERE id = ?`, args: [parent_profile_id] });
-    if (parent.rows.length === 0 || parent.rows[0].type !== 'adult') return res.status(400).json({ error: 'Invalid parent profile' });
-    const ok = await bcrypt.compare(String(pin), parent.rows[0].pin_hash || '');
-    if (!ok) return res.status(401).json({ error: 'Incorrect parent PIN.' });
-    const rr = await db.execute({ sql: `SELECT id, profile_id, status FROM kid_login_requests WHERE id = ?`, args: [req.params.id] });
+    if (req.session?.role !== 'parent') return res.status(401).json({ error: 'A signed-in parent is required.' });
+    const rr = await db.execute({ sql: `SELECT id, account_id, profile_id, status FROM kid_login_requests WHERE id = ? AND account_id = ?`, args: [req.params.id, req.session.account_id] });
     if (rr.rows.length === 0) return res.status(404).json({ error: 'Request not found' });
-    await db.execute({ sql: `UPDATE kid_login_requests SET status='approved', resolved_at=CURRENT_TIMESTAMP, resolved_by_profile_id=? WHERE id=?`, args: [parent_profile_id, req.params.id] });
-    const p = await db.execute({ sql: `SELECT id, account_id, name, avatar, type, age_band FROM profiles WHERE id = ?`, args: [rr.rows[0].profile_id] });
+    const owner = await db.execute({ sql: `SELECT id FROM profiles WHERE account_id = ? AND type = 'adult' AND role = 'primary_owner' LIMIT 1`, args: [req.session.account_id] });
+    const resolvedBy = req.session.profile_id || owner.rows[0]?.id || null;
+    await db.execute({ sql: `UPDATE kid_login_requests SET status='approved', resolved_at=CURRENT_TIMESTAMP, resolved_by_profile_id=? WHERE id=? AND account_id=?`, args: [resolvedBy, req.params.id, req.session.account_id] });
+    const p = await db.execute({ sql: `SELECT id, account_id, name, avatar, type, age_band FROM profiles WHERE id = ? AND account_id = ? AND type = 'child'`, args: [rr.rows[0].profile_id, req.session.account_id] });
     res.json({ success: true, profile: p.rows[0] || null });
   } catch (err) {
     console.error('login-request approve error:', err);
@@ -496,6 +512,7 @@ router.post('/login-requests/:id/approve', async (req, res) => {
 // DELETE /api/profiles/:id
 router.delete('/:id', async (req, res) => {
   try {
+    if (!req.session?.account_id || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
     const { id } = req.params;
     if (id === 'prof_david' || id === 'prof_guardian_default') {
       return res.status(400).json({ error: 'Cannot delete primary master adult profile' });
@@ -503,15 +520,16 @@ router.delete('/:id', async (req, res) => {
 
     // Check if profile is primary owner
     const profRes = await db.execute({
-      sql: `SELECT role FROM profiles WHERE id = ?`,
-      args: [id]
+      sql: `SELECT role FROM profiles WHERE id = ? AND account_id = ?`,
+      args: [id, req.session.account_id]
     });
+    if (profRes.rows.length === 0) return res.status(404).json({ error: 'Profile not found.' });
     if (profRes.rows.length > 0 && profRes.rows[0].role === 'primary_owner') {
       return res.status(400).json({ error: 'Cannot delete the primary household owner profile.' });
     }
 
     await db.execute({ sql: `DELETE FROM profile_pools WHERE profile_id = ?`, args: [id] });
-    await db.execute({ sql: `DELETE FROM profiles WHERE id = ?`, args: [id] });
+    await db.execute({ sql: `DELETE FROM profiles WHERE id = ? AND account_id = ?`, args: [id, req.session.account_id] });
 
     res.json({ message: 'Profile deleted successfully' });
   } catch (err) {

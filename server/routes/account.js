@@ -1,10 +1,16 @@
 ﻿const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
 
+router.use((req, res, next) => {
+  if (!req.session?.account_id || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
+  next();
+});
+
 function getAccountId(req) {
-  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+  return req.session?.account_id || null;
 }
 
 // PUT /api/account/billing-details - Update household billing information
@@ -62,6 +68,116 @@ router.put('/theme', async (req, res) => {
   } catch (err) {
     console.error('Error saving theme preference:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+const BRAND_EMOJI_OPTIONS = ['🛡️', '🦁', '🌿', '⭐', '🧩', '🎨', '📚', '🌈', '🐘', '🦉'];
+
+router.get('/branding', async (req, res) => {
+  try {
+    const result = await db.execute({
+      sql: 'SELECT brand_emoji, brand_logo FROM accounts WHERE id = ?',
+      args: [getAccountId(req)]
+    });
+    const row = result.rows[0] || {};
+    res.json({ brand_emoji: row.brand_emoji || '🛡️', brand_logo: row.brand_logo || '' });
+  } catch (err) {
+    console.error('Error loading account branding:', err);
+    res.status(500).json({ error: 'Could not load account branding.' });
+  }
+});
+
+router.put('/branding', async (req, res) => {
+  try {
+    const brandEmoji = String(req.body?.brand_emoji || '🛡️');
+    const brandLogo = req.body?.brand_logo ? String(req.body.brand_logo) : null;
+    if (!BRAND_EMOJI_OPTIONS.includes(brandEmoji)) {
+      return res.status(400).json({ error: 'Choose one of the available logo icons.' });
+    }
+    if (brandLogo) {
+      const match = brandLogo.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+      if (!match || Buffer.from(match[2], 'base64').length > 1024 * 1024) {
+        return res.status(400).json({ error: 'Upload a PNG, JPG, or WebP image up to 1 MB.' });
+      }
+    }
+    await db.execute({
+      sql: 'UPDATE accounts SET brand_emoji = ?, brand_logo = ? WHERE id = ?',
+      args: [brandEmoji, brandLogo, getAccountId(req)]
+    });
+    res.json({ success: true, brand_emoji: brandEmoji, brand_logo: brandLogo || '' });
+  } catch (err) {
+    console.error('Error saving account branding:', err);
+    res.status(500).json({ error: 'Could not save account branding.' });
+  }
+});
+
+router.get('/parent-pin', async (req, res) => {
+  try {
+    const result = await db.execute({
+      sql: `SELECT id, name, CASE WHEN pin_hash IS NOT NULL AND pin_hash != '' AND COALESCE(pin_rev, '') != '' THEN 1 ELSE 0 END AS has_pin
+            FROM profiles WHERE account_id = ? AND type = 'adult'
+            ORDER BY CASE WHEN role = 'primary_owner' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+      args: [getAccountId(req)]
+    });
+    res.json({ has_pin: Number(result.rows[0]?.has_pin) === 1, profile_name: result.rows[0]?.name || '' });
+  } catch (err) {
+    console.error('Error reading parent PIN status:', err);
+    res.status(500).json({ error: 'Could not load parent PIN settings.' });
+  }
+});
+
+router.put('/parent-pin', async (req, res) => {
+  try {
+    const accountId = getAccountId(req);
+    const currentPassword = String(req.body?.current_password || '');
+    const newPin = String(req.body?.new_pin || '');
+    if (!/^\d{4}$/.test(newPin)) return res.status(400).json({ error: 'Parent PIN must be exactly 4 digits.' });
+
+    const currentPin = await db.execute({
+      sql: `SELECT pin_hash, COALESCE(pin_rev, '') AS pin_rev FROM profiles
+            WHERE account_id = ? AND type = 'adult'
+            ORDER BY CASE WHEN role = 'primary_owner' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+      args: [accountId]
+    });
+    const existingPin = currentPin.rows[0];
+    const hasConfiguredPin = Boolean(existingPin?.pin_hash && existingPin.pin_rev);
+
+    // First-time setup is allowed for this authenticated parent session.
+    // Updating an existing PIN still requires the account password.
+    if (hasConfiguredPin) {
+      if (!currentPassword) return res.status(400).json({ error: 'Enter your parent account password to confirm this change.' });
+
+    const users = await db.execute({
+      sql: `SELECT password_hash FROM users WHERE account_id = ? AND password_hash IS NOT NULL AND password_hash != '' ORDER BY is_admin DESC, created_at ASC`,
+      args: [accountId]
+    });
+    let passwordVerified = false;
+    for (const user of users.rows) {
+      if (await bcrypt.compare(currentPassword, String(user.password_hash))) {
+        passwordVerified = true;
+        break;
+      }
+    }
+    if (!passwordVerified) return res.status(401).json({ error: 'Parent account password is incorrect.' });
+    }
+
+    const profile = await db.execute({
+      sql: `SELECT id FROM profiles WHERE account_id = ? AND type = 'adult'
+            ORDER BY CASE WHEN role = 'primary_owner' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+      args: [accountId]
+    });
+    if (!profile.rows[0]) return res.status(400).json({ error: 'No parent profile is set up for this account.' });
+
+    const pinHash = await bcrypt.hash(newPin, 12);
+    const pinRevision = crypto.randomUUID();
+    await db.execute({
+      sql: `UPDATE profiles SET pin_hash = ?, pin_rev = ? WHERE id = ? AND account_id = ?`,
+      args: [pinHash, pinRevision, profile.rows[0].id, accountId]
+    });
+    res.json({ success: true, has_pin: true, message: 'Parent PIN saved.' });
+  } catch (err) {
+    console.error('Error saving parent PIN:', err);
+    res.status(500).json({ error: 'Could not save parent PIN.' });
   }
 });
 

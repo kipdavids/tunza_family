@@ -16,7 +16,8 @@ function slugify(text) {
 // GET /api/categories - list all categories with video count
 router.get('/', async (req, res) => {
   try {
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    const accountId = req.session?.account_id || null;
+    if (!accountId) return res.status(401).json({ error: 'Sign in to view family tags.' });
 
     const catResult = await db.execute({
       sql: `
@@ -60,9 +61,10 @@ router.get('/', async (req, res) => {
 // POST /api/categories - create new category
 router.post('/', async (req, res) => {
   try {
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.body.account_id;
+    const accountId = req.session?.account_id;
+    if (!accountId || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
     if (!accountId) return res.status(400).json({ error: 'Account context is required' });
-    const { name, icon = 'ðŸ·ï¸', description = '', age_band = 'all' } = req.body;
+    const { name, icon = '🏷️', description = '', age_band = 'all' } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Category name is required' });
@@ -87,7 +89,7 @@ router.post('/', async (req, res) => {
         INSERT INTO categories (id, account_id, name, slug, icon, description, age_band, is_system)
         VALUES (?, ?, ?, ?, ?, ?, ?, 0)
       `,
-      args: [id, accountId, cleanName, slug, icon || 'ðŸ·ï¸', description, age_band]
+      args: [id, accountId, cleanName, slug, icon || '🏷️', description, age_band]
     });
 
     res.status(201).json({
@@ -95,7 +97,7 @@ router.post('/', async (req, res) => {
       account_id: accountId,
       name: cleanName,
       slug,
-      icon: icon || 'ðŸ·ï¸',
+      icon: icon || '🏷️',
       description,
       age_band,
       is_system: false,
@@ -111,12 +113,13 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || null;
+    const accountId = req.session?.account_id;
+    if (!accountId || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
     const { name, icon, description, age_band } = req.body;
 
     const existing = await db.execute({
-      sql: `SELECT * FROM categories WHERE id = ?`,
-      args: [id]
+      sql: `SELECT * FROM categories WHERE id = ? AND account_id = ?`,
+      args: [id, accountId]
     });
 
     if (existing.rows.length === 0) {
@@ -133,9 +136,9 @@ router.put('/:id', async (req, res) => {
       sql: `
         UPDATE categories
         SET name = ?, icon = ?, description = ?, age_band = ?
-        WHERE id = ?
+        WHERE id = ? AND account_id = ?
       `,
-      args: [newName, newIcon, newDesc, newAge, id]
+      args: [newName, newIcon, newDesc, newAge, id, accountId]
     });
 
     res.json({
@@ -155,9 +158,11 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const accountId = req.session?.account_id;
+    if (!accountId || req.session.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required.' });
     const existing = await db.execute({
-      sql: `SELECT * FROM categories WHERE id = ?`,
-      args: [id]
+      sql: `SELECT * FROM categories WHERE id = ? AND account_id = ?`,
+      args: [id, accountId]
     });
 
     if (existing.rows.length === 0) {
@@ -167,8 +172,8 @@ router.delete('/:id', async (req, res) => {
     const cat = existing.rows[0];
 
     await db.execute({
-      sql: `DELETE FROM categories WHERE id = ?`,
-      args: [id]
+      sql: `DELETE FROM categories WHERE id = ? AND account_id = ?`,
+      args: [id, accountId]
     });
 
     res.json({ success: true, message: `Category "${cat.name}" deleted successfully.` });

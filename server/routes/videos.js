@@ -8,7 +8,7 @@ const {
   fetchFacebookMetadata
 } = require('../lib/facebook');
 
-// Helper to authenticate request (via Bearer token or x-profile-id)
+// Resolve account scope from a verified session or a scoped extension token.
 async function authenticateRequest(req) {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -28,9 +28,9 @@ async function authenticateRequest(req) {
     }
   }
 
-  const profileId = req.headers['x-profile-id'] || req.body.profile_id || null;
+  const profileId = req.session?.profile_id || null;
   return {
-    account_id: req.session?.account_id || req.headers['x-account-id'] || null,
+    account_id: req.session?.account_id || null,
     profile_id: profileId
   };
 }
@@ -91,9 +91,14 @@ function parseVideoDetails(url) {
 // GET /api/videos
 router.get('/', async (req, res) => {
   try {
-    const { pool_id, category, age_band, search } = req.query;
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
-    if (!accountId) return res.json([]);
+    const { category, search, profile_id } = req.query;
+    const auth = await authenticateRequest(req);
+    const accountId = auth.account_id;
+    if (!accountId) return res.status(401).json({ error: 'Sign in to view this family library.' });
+    if (req.session?.role === 'kid') {
+      const childProfile = await db.execute({ sql: `SELECT id FROM profiles WHERE id = ? AND account_id = ? AND type = 'child'`, args: [req.session.profile_id, accountId] });
+      if (!childProfile.rows.length) return res.status(403).json({ error: 'Child profile is no longer available.' });
+    }
 
     let query = `
       SELECT DISTINCT v.*
@@ -104,12 +109,6 @@ router.get('/', async (req, res) => {
 
     conditions.push(`v.account_id = ?`);
     args.push(accountId);
-
-    if (pool_id) {
-      query += ` JOIN video_pools vp ON v.id = vp.video_id`;
-      conditions.push(`vp.pool_id = ?`);
-      args.push(pool_id);
-    }
 
     if (category) {
       conditions.push(`v.category_tags LIKE ?`);
@@ -131,17 +130,6 @@ router.get('/', async (req, res) => {
     const videos = [];
 
     for (const row of result.rows) {
-      // Fetch attached pools for this video
-      const poolsRes = await db.execute({
-        sql: `
-          SELECT p.id, p.name, p.is_shared, p.is_personal
-          FROM pools p
-          JOIN video_pools vp ON p.id = vp.pool_id
-          WHERE vp.video_id = ?
-        `,
-        args: [row.id]
-      });
-
       let tags = [];
       try {
         tags = JSON.parse(row.category_tags || '[]');
@@ -152,10 +140,63 @@ router.get('/', async (req, res) => {
       videos.push({
         ...row,
         category_tags: tags,
-        pools: poolsRes.rows
+        pools: []
       });
     }
 
+    const feedProfileId = req.session?.role === 'kid' ? req.session.profile_id : profile_id;
+    if (req.session?.role === 'kid' && !feedProfileId) return res.status(403).json({ error: 'Child profile is no longer available.' });
+    if (feedProfileId) {
+      const profileRes = await db.execute({
+        sql: `SELECT age_band, preferences FROM profiles WHERE id = ? AND account_id = ? AND type = 'child'`,
+        args: [feedProfileId, accountId]
+      });
+      if (!profileRes.rows.length) return res.status(403).json({ error: 'Child profile is no longer available.' });
+      let preferences = {};
+      try {
+        const raw = profileRes.rows[0].preferences;
+        preferences = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+      } catch (_) {}
+      const categoryRows = await db.execute({
+        sql: `SELECT id, slug, name FROM categories WHERE account_id = ? OR is_system = 1`,
+        args: [accountId]
+      });
+      const tagAliases = new Map();
+      for (const category of categoryRows.rows) {
+        const slug = String(category.slug || category.name || '').trim().toLowerCase().replace(/\s+/g, '-');
+        tagAliases.set(String(category.id).toLowerCase(), slug);
+        tagAliases.set(String(category.name || '').trim().toLowerCase(), slug);
+        tagAliases.set(slug, slug);
+      }
+      const normalizeTag = (tag) => {
+        const raw = String(tag || '').trim().toLowerCase();
+        return tagAliases.get(raw) || raw.replace(/\s+/g, '-');
+      };
+      const wantedTags = Array.isArray(preferences.tags) ? preferences.tags.map(normalizeTag) : [];
+      const bandBounds = (value) => {
+        const text = String(value || '');
+        const match = text.match(/(\d+)\s*(?:-|–|\+)?\s*(\d+)?/);
+        if (!match) return null;
+        const min = Number(match[1]);
+        const max = text.includes('+') ? Infinity : (match[2] ? Number(match[2]) : min);
+        return { min, max };
+      };
+      const childRange = bandBounds(profileRes.rows[0].age_band);
+      const safeVideos = videos.filter(video => {
+        // Parent-only videos never appear in a child's feed, even when no
+        // specific parent profile was chosen.
+        if (String(video.target_audience || '').toLowerCase() === 'adult') return false;
+        const tags = (video.category_tags || []).map(normalizeTag);
+        const explicitlyAssigned = video.target_profile_id === feedProfileId;
+        const tagsMatch = explicitlyAssigned || tags.length === 0 || wantedTags.length === 0 || wantedTags.some(tag => tags.includes(tag));
+        const videoMin = bandBounds(video.age_band_min);
+        const videoMax = bandBounds(video.age_band_max);
+        const ageMatch = !childRange || !videoMin || !videoMax || (childRange.max >= videoMin.min && childRange.min <= videoMax.max);
+        const profileMatch = !video.target_profile_id || explicitlyAssigned;
+        return profileMatch && tagsMatch && ageMatch;
+      });
+      return res.json(safeVideos);
+    }
     res.json(videos);
   } catch (err) {
     console.error('Error fetching videos:', err);
@@ -167,6 +208,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const auth = await authenticateRequest(req);
+    if (!auth.account_id || req.session?.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required to add videos.' });
     const {
       url,
       title,
@@ -174,9 +216,11 @@ router.post('/', async (req, res) => {
       duration,
       author,
       category_tags = [],
-      target_pool_ids = ['pool_shared'],
       age_band_min = '0-2',
-      age_band_max = '13-17'
+      age_band_max = '13-17',
+      profile_id,
+      target_profile_id,
+      target_audience
     } = req.body;
 
     if (!url) {
@@ -222,7 +266,7 @@ router.post('/', async (req, res) => {
 
     finalTitle = finalTitle || `${parsed.platform.toUpperCase()} Video (${parsed.id})`;
 
-    let accountId = req.session?.account_id || req.headers['x-account-id'] || req.body.account_id || auth.account_id;
+    let accountId = auth.account_id;
     if (!accountId) return res.status(400).json({ error: 'Account context is required to add a video' });
     // Validate account exists
     const accCheck = await db.execute({
@@ -233,6 +277,26 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Unknown account for this device. Sign in again.' });
     }
 
+    const requestedTargetProfileId = target_profile_id !== undefined ? target_profile_id : profile_id;
+    const targetProfileId = requestedTargetProfileId && requestedTargetProfileId !== 'all'
+      ? String(requestedTargetProfileId)
+      : null;
+    let targetProfileType = null;
+    if (targetProfileId) {
+      const targetProfile = await db.execute({
+        sql: `SELECT id, type FROM profiles WHERE id = ? AND account_id = ?`,
+        args: [targetProfileId, accountId]
+      });
+      if (!targetProfile.rows.length) return res.status(400).json({ error: 'Choose a profile in this family.' });
+      targetProfileType = targetProfile.rows[0].type;
+    }
+    // The chosen profile decides the audience; an explicit audience covers
+    // "all parents" / "all kids" where no single profile is selected.
+    const requestedAudience = String(target_audience || '').toLowerCase();
+    const audience = targetProfileType
+      ? (targetProfileType === 'adult' ? 'adult' : 'kid')
+      : (['kid', 'adult', 'all'].includes(requestedAudience) ? requestedAudience : 'all');
+
     const videoId = 'vid_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const tagsJson = JSON.stringify(category_tags);
 
@@ -241,8 +305,8 @@ router.post('/', async (req, res) => {
         INSERT INTO videos (
           id, account_id, source_url, platform, platform_video_id,
           title, thumbnail, duration, author, category_tags,
-          age_band_min, age_band_max, added_by_profile_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          age_band_min, age_band_max, target_profile_id, target_audience, added_by_profile_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         videoId,
@@ -257,44 +321,11 @@ router.post('/', async (req, res) => {
         tagsJson,
         age_band_min,
         age_band_max,
+        targetProfileId,
+        audience,
         auth.profile_id
       ]
     });
-
-    // Validate and attach to requested pools
-    const existingPoolsRes = await db.execute(`SELECT id FROM pools`);
-    const validPoolIds = new Set(existingPoolsRes.rows.map(p => p.id));
-
-    let poolsToAttach = (Array.isArray(target_pool_ids) ? target_pool_ids : [target_pool_ids])
-      .filter(id => id && validPoolIds.has(id));
-
-    if (poolsToAttach.length === 0) {
-      const defaultPool = await db.execute(`SELECT id FROM pools WHERE is_shared = 1 LIMIT 1`)
-        .catch(() => ({ rows: [] }));
-      if (defaultPool.rows.length > 0) {
-        poolsToAttach = [defaultPool.rows[0].id];
-      } else if (existingPoolsRes.rows.length > 0) {
-        poolsToAttach = [existingPoolsRes.rows[0].id];
-      } else {
-        const fallbackPoolId = 'pool_shared';
-        await db.execute({
-          sql: `INSERT OR IGNORE INTO pools (id, account_id, name, description, is_shared, is_personal) VALUES (?, ?, ?, ?, ?, ?)`,
-          args: [fallbackPoolId, accountId, 'Household Shared', 'Main Family Pool', 1, 0]
-        });
-        poolsToAttach = [fallbackPoolId];
-      }
-    }
-
-    for (const poolId of poolsToAttach) {
-      await db.execute({
-        sql: `INSERT OR IGNORE INTO pools (id, account_id, name, description, is_shared, is_personal) VALUES (?, ?, 'Family Pool', 'Curated videos', 1, 0)`,
-        args: [poolId, accountId]
-      });
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO video_pools (video_id, pool_id) VALUES (?, ?)`,
-        args: [videoId, poolId]
-      });
-    }
 
     res.status(201).json({
       message: 'Video added successfully to Tunza!',
@@ -305,7 +336,9 @@ router.post('/', async (req, res) => {
         platform: parsed.platform,
         thumbnail: finalThumbnail,
         category_tags,
-        pools: poolsToAttach
+        target_profile_id: targetProfileId,
+        target_audience: audience,
+        pools: []
       }
     });
   } catch (err) {
@@ -317,8 +350,20 @@ router.post('/', async (req, res) => {
 // PUT /api/videos/:id
 router.put('/:id', async (req, res) => {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.account_id || req.session?.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required to update this family library.' });
     const { id } = req.params;
-    const { title, author, thumbnail, category_tags, target_pool_ids, age_band_min, age_band_max, added_by_profile_id } = req.body;
+    const { title, author, thumbnail, category_tags, age_band_min, age_band_max, added_by_profile_id, target_profile_id, target_audience } = req.body;
+
+    let resolvedAudience;
+    if (target_profile_id) {
+      const targetProfile = await db.execute({
+        sql: `SELECT id, type FROM profiles WHERE id = ? AND account_id = ?`,
+        args: [target_profile_id, auth.account_id]
+      });
+      if (!targetProfile.rows.length) return res.status(400).json({ error: 'Choose a profile in this family.' });
+      resolvedAudience = targetProfile.rows[0].type === 'adult' ? 'adult' : 'kid';
+    }
 
     const updates = [];
     const args = [];
@@ -352,33 +397,30 @@ router.put('/:id', async (req, res) => {
       updates.push(`added_by_profile_id = ?`);
       args.push(added_by_profile_id || null);
     }
-
-    if (updates.length > 0) {
-      args.push(id);
-      await db.execute({
-        sql: `UPDATE videos SET ${updates.join(', ')} WHERE id = ?`,
-        args
-      });
+    if (target_profile_id !== undefined) {
+      updates.push(`target_profile_id = ?`);
+      args.push(target_profile_id || null);
+    }
+    // Keep the audience in sync with the chosen profile. When the target is
+    // cleared ("All kids"/"All parents") the explicit audience decides.
+    const audienceToSave = target_profile_id
+      ? resolvedAudience
+      : (target_profile_id !== undefined || target_audience !== undefined
+        ? (['kid', 'adult', 'all'].includes(String(target_audience || '').toLowerCase())
+          ? String(target_audience).toLowerCase()
+          : (target_profile_id !== undefined ? 'all' : undefined))
+        : undefined);
+    if (audienceToSave !== undefined) {
+      updates.push(`target_audience = ?`);
+      args.push(audienceToSave);
     }
 
-    if (target_pool_ids && Array.isArray(target_pool_ids)) {
-      // Validate requested pool IDs
-      const existingPoolsRes = await db.execute(`SELECT id FROM pools`);
-      const validPoolIds = new Set(existingPoolsRes.rows.map(p => p.id));
-      const safePoolIds = target_pool_ids.filter(id => validPoolIds.has(id));
-
-      // Re-link pools
+    if (updates.length > 0) {
+      args.push(id, auth.account_id);
       await db.execute({
-        sql: `DELETE FROM video_pools WHERE video_id = ?`,
-        args: [id]
+        sql: `UPDATE videos SET ${updates.join(', ')} WHERE id = ? AND account_id = ?`,
+        args
       });
-
-      for (const poolId of safePoolIds) {
-        await db.execute({
-          sql: `INSERT OR REPLACE INTO video_pools (video_id, pool_id) VALUES (?, ?)`,
-          args: [id, poolId]
-        });
-      }
     }
 
     res.json({ message: 'Video updated successfully' });
@@ -392,8 +434,9 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id;
-    if (!accountId) return res.status(401).json({ error: 'Account context required' });
+    const auth = await authenticateRequest(req);
+    const accountId = auth.account_id;
+    if (!accountId || req.session?.role === 'kid') return res.status(401).json({ error: 'A signed-in parent is required to remove videos.' });
     const own = await db.execute({ sql: `SELECT id FROM videos WHERE id = ? AND account_id = ?`, args: [id, accountId] });
     if (own.rows.length === 0) return res.status(404).json({ error: 'Video not found' });
 

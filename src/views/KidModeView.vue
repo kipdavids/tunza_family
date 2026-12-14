@@ -26,7 +26,7 @@
         class="search-input"
         autofocus
       />
-      <button v-if="searchQuery" @click="searchQuery = ''" class="search-clear" aria-label="Clear search">âœ•</button>
+      <button v-if="searchQuery" @click="searchQuery = ''" class="search-clear" aria-label="Clear search">✕</button>
     </div>
 
     <!-- Main Content Stream Area -->
@@ -51,19 +51,19 @@
         <p class="text-sm font-medium">Opening safe video stream...</p>
       </div>
 
-      <!-- Empty State with Parent Approval CTA -->
+      <!-- Empty State with parent handoff -->
       <div v-else-if="filteredVideos.length === 0" class="kid-empty-box">
-        <div class="text-5xl mb-4">{{ isToddler ? 'ðŸ§¸' : isKid ? 'ðŸŽˆ' : isTween ? 'ðŸš€' : 'âš¡' }}</div>
-        <h3 class="text-xl font-bold mb-2">No videos yet in this pool</h3>
+        <div class="text-5xl mb-4">{{ isToddler ? '🧸' : isKid ? '🎈' : isTween ? '🚀' : '⚡' }}</div>
+        <h3 class="text-xl font-bold mb-2">No videos for this profile yet</h3>
         <p class="text-xs opacity-70 max-w-sm mx-auto mb-6">
-          Ask a parent to approve curated videos for {{ activeProfile?.name }}'s safe library.
+          Ask a parent to assign age-appropriate videos to {{ activeProfile?.name }}'s library.
         </p>
         <button
           @click="openParentLock"
           class="kid-approve-btn"
         >
           <Lock class="w-4 h-4" />
-          <span>Ask Parent to Approve Content</span>
+          <span>Switch to Parent</span>
         </button>
       </div>
 
@@ -88,7 +88,7 @@
                 <summary class="title-more">More</summary>
                 <div class="kid-video-author">
                   <span>{{ video.author || 'Curated' }}</span>
-                  <span class="meta-dot">Â·</span>
+                  <span class="meta-dot">·</span>
                   <span>{{ (video.category_tags && video.category_tags[0]) || 'Safe for kids' }}</span>
                 </div>
               </details>
@@ -112,87 +112,12 @@
     <!-- Parental PIN Verification Modal -->
     <PinModal
       v-if="showPinModal"
-      title="Parent Verification"
+      title="Switch to parent"
       :loading="pinLoading"
       :error-message="pinErrorMessage"
       @cancel="closePinModal"
       @submit="verifyParentExitPin"
-      @success="onParentPinSuccess"
     />
-
-    <!-- In-Context Parent Approval & Control Sheet -->
-    <div
-      v-if="showParentControlModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
-    >
-      <div class="kid-parent-modal">
-        <button @click="showParentControlModal = false" class="absolute top-5 right-5 opacity-60 hover:opacity-100 text-xl p-1 rounded-lg transition">âœ•</button>
-
-        <div class="flex items-center space-x-3 mb-4">
-          <div class="w-11 h-11 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-2xl">ðŸ›¡ï¸</div>
-          <div>
-            <h3 class="text-lg font-bold leading-tight">Parent Approval &amp; Controls</h3>
-            <p class="text-xs opacity-70">Profile: <strong>{{ activeProfile?.name }}</strong> Â· {{ activeProfile?.age_band }} yrs</p>
-          </div>
-        </div>
-
-        <div class="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center space-x-2.5 mb-5 text-xs text-emerald-500">
-          <span class="text-base">âœ“</span>
-          <span>Parent PIN verified. Approve content or switch profiles without leaving Safe Stream.</span>
-        </div>
-
-        <!-- Quick Approve Starter Pack -->
-        <div class="kid-modal-pack-card">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider">âœ¨ Curated Age Pack</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-600 border border-teal-500/30">Recommended</span>
-          </div>
-          <p class="text-xs opacity-70 mb-3">Load verified educational lessons calibrated for {{ activeProfile?.age_band }} yrs.</p>
-          <button
-            @click="handleQuickApproveStarterPack"
-            :disabled="isApproving"
-            class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-semibold text-xs transition shadow flex items-center justify-center space-x-2"
-          >
-            <Loader2 v-if="isApproving" class="w-3.5 h-3.5 animate-spin" />
-            <span>{{ isApproving ? 'Loading...' : 'Load ' + (activeProfile?.age_band) + ' yrs Curated Videos' }}</span>
-          </button>
-        </div>
-
-        <!-- Quick Approve Custom URL -->
-        <div class="kid-modal-pack-card">
-          <span class="text-xs font-bold uppercase tracking-wider block mb-2">ðŸ”— Approve a Video Link</span>
-          <div class="flex gap-2">
-            <input
-              v-model="quickApproveUrl"
-              type="url"
-              placeholder="Paste YouTube or Vimeo link..."
-              class="flex-1 kid-search-input"
-            />
-            <button
-              @click="handleQuickApproveUrl"
-              :disabled="!quickApproveUrl || isApproving"
-              class="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs transition whitespace-nowrap"
-            >Approve</button>
-          </div>
-          <p v-if="quickApproveMessage" class="text-[11px] text-emerald-500 mt-2 font-medium">{{ quickApproveMessage }}</p>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="space-y-2.5 pt-2 border-t border-line">
-          <div class="grid grid-cols-2 gap-2.5">
-            <button @click="handleSwitchProfile" class="py-2.5 px-3 rounded-xl kid-btn-ghost text-xs font-semibold transition flex items-center justify-center space-x-1.5">
-              <span>ðŸ”„ Switch Profile</span>
-            </button>
-            <button @click="handleEnterCuratorDashboard" class="py-2.5 px-3 rounded-xl kid-btn-accent text-xs font-semibold transition flex items-center justify-center space-x-1.5">
-              <span>ðŸ›¡ï¸ Curator Center</span>
-            </button>
-          </div>
-          <button @click="showParentControlModal = false" class="w-full py-2.5 px-3 rounded-xl bg-transparent opacity-60 hover:opacity-100 text-xs font-medium transition">
-            â† Back to {{ activeProfile?.name }}'s Safe Stream
-          </button>
-        </div>
-      </div>
-    </div>
 
   </div>
 </template>
@@ -220,11 +145,6 @@ const showSearch = ref(false);
 const showPinModal = ref(false);
 const pinLoading = ref(false);
 const pinErrorMessage = ref('');
-const showParentControlModal = ref(false);
-const verifiedParentPin = ref('');
-const quickApproveUrl = ref('');
-const quickApproveMessage = ref('');
-const isApproving = ref(false);
 
 const activeProfile = computed(() => authStore.activeProfile);
 
@@ -247,11 +167,11 @@ const isTween = computed(() => ['6-9', '9-12'].includes(ageBand.value));
 const isTeen = computed(() => ['13-17', '13+'].includes(ageBand.value));
 
 const ageBandBadge = computed(() => {
-  if (isToddler.value) return '0â€“4 yrs Â· Toddler';
-  if (isKid.value) return '5â€“8 yrs Â· CBC Junior';
-  if (isTween.value) return '9â€“12 yrs Â· Tween Maker';
-  if (isTeen.value) return '13+ yrs Â· Student Academy';
-  return ageBand.value + ' yrs Â· Safe Stream';
+  if (isToddler.value) return '0–4 yrs · Toddler';
+  if (isKid.value) return '5–8 yrs · CBC Junior';
+  if (isTween.value) return '9–12 yrs · Tween Maker';
+  if (isTeen.value) return '13+ yrs · Student Academy';
+  return ageBand.value + ' yrs · Safe Stream';
 });
 
 const ageBandSubtitle = computed(() => {
@@ -262,43 +182,40 @@ const ageBandSubtitle = computed(() => {
   return 'Curated safe content from approved creators';
 });
 
-// Profile-specific Categories Mapping (Identical to Simulator)
-const profileCategoriesMap = {
-  toddler: [
-    { id: 'all', label: 'ðŸŒŸ All Videos' },
-    { id: 'Sensory', label: 'ðŸŽµ Sensory & Music' },
-    { id: 'Numbers', label: 'ðŸ”¢ Counting & ABCs' },
-    { id: 'Animals', label: 'ðŸ¦ Animals & Wildlife' },
-    { id: 'Stories', label: 'ðŸ§¸ Bedtime Lullabies' }
-  ],
-  cbc_junior: [
-    { id: 'all', label: 'ðŸŒŸ All Lessons' },
-    { id: 'Math', label: 'ðŸ“ CBC Math & Logic' },
-    { id: 'Science', label: 'ðŸ”¬ SciShow & Earth' },
-    { id: 'Phonics', label: 'ðŸ“– Reading & Phonics' },
-    { id: 'Crafts', label: 'ðŸŽ¨ Art & Drawing' }
-  ],
-  tween_stem: [
-    { id: 'all', label: 'ðŸŒŸ All Projects' },
-    { id: 'Engineering', label: 'ðŸ”§ Maker Builds' },
-    { id: 'Robotics', label: 'ðŸ¤– Coding & Games' },
-    { id: 'Space', label: 'ðŸš€ Space & Cosmos' },
-    { id: 'Nature', label: 'ðŸŒ¿ Wild Earth Docs' }
-  ],
-  student_teen: [
-    { id: 'all', label: 'ðŸŒŸ All Study Pools' },
-    { id: 'Physics', label: 'âš¡ Physics & Calculus' },
-    { id: 'History', label: 'ðŸ›ï¸ World & African History' },
-    { id: 'Coding', label: 'ðŸ’» Computer Science & AI' },
-    { id: 'Biology', label: 'ðŸ§¬ Biology & Genetics' }
-  ]
-};
+// Category chips are derived from the videos actually shared with this kid.
+// A tag only appears if at least one video in the child's library carries it,
+// and it uses the account's category name/icon when one matches.
+const accountCategories = ref([]);
+const normalizeTag = (tag) => String(tag || '').trim().toLowerCase().replace(/\s+/g, '-');
 
 const availableCategories = computed(() => {
-  const profileKey = isToddler.value ? 'toddler' : isKid.value ? 'cbc_junior' : isTween.value ? 'tween_stem' : 'student_teen';
-  return profileCategoriesMap[profileKey] || [
-    { id: 'all', label: 'ðŸŒŸ All Lessons' }
-  ];
+  const counts = new Map();
+  for (const video of poolVideos.value) {
+    for (const raw of video.category_tags || []) {
+      const tag = normalizeTag(raw);
+      if (!tag) continue;
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+
+  const meta = new Map();
+  for (const cat of accountCategories.value) {
+    const info = { icon: cat.icon || '🏷️', name: cat.name || cat.slug || '' };
+    for (const key of [cat.slug, cat.name, cat.id]) {
+      const norm = normalizeTag(key);
+      if (norm) meta.set(norm, info);
+    }
+  }
+
+  const items = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag, count]) => {
+      const info = meta.get(tag);
+      const label = info?.name || tag.replace(/-/g, ' ');
+      return { id: tag, label: `${info?.icon || '🏷️'} ${label}`, count };
+    });
+
+  return [{ id: 'all', label: '🌟 All Videos', count: poolVideos.value.length }, ...items];
 });
 
 const availableAccounts = computed(() => {
@@ -315,41 +232,19 @@ onMounted(async () => {
     router.push('/profiles');
     return;
   }
-  await Promise.all([loadKidVideos(), fetchKidLockSeconds()]);
+  await Promise.all([loadKidVideos(), fetchKidLockSeconds(), loadCategories()]);
 });
+
+const loadCategories = async () => {
+  try { accountCategories.value = await api.getCategories(); } catch (_) { accountCategories.value = []; }
+};
 
 const loadKidVideos = async () => {
   loading.value = true;
   try {
-    const assignedPools = activeProfile.value?.pools || [];
-    let allVids = [];
-
-    for (const pool of assignedPools) {
-      try {
-        const vids = await api.getPoolVideos(pool.id);
-        allVids.push(...vids);
-      } catch (e) { /* skip failed pool */ }
-    }
-
-    // Fallback: calibrated age-band pool
-    if (allVids.length === 0) {
-      let fallbackPool = 'pool_kids';
-      if (isToddler.value) fallbackPool = 'pool_toddler';
-      else if (isTween.value) fallbackPool = 'pool_tweens';
-      else if (isTeen.value) fallbackPool = 'pool_teens';
-      try { allVids = await api.getPoolVideos(fallbackPool); } catch (e) { /* skip */ }
-    }
-    // Last resort: pool_general
-    if (allVids.length === 0) {
-      try { allVids = await api.getPoolVideos('pool_general'); } catch (e) { /* skip */ }
-    }
-
-    // Deduplicate by id
-    const uniqueMap = new Map();
-    for (const v of allVids) {
-      if (!uniqueMap.has(v.id)) uniqueMap.set(v.id, v);
-    }
-    poolVideos.value = Array.from(uniqueMap.values());
+    // The server scopes this response to the signed-in family and, for a kid
+    // session, applies that child's tags and age band before returning videos.
+    poolVideos.value = await api.getVideos({ profile_id: activeProfile.value?.id });
   } catch (err) {
     console.error('Error loading kid videos:', err);
   } finally {
@@ -363,13 +258,14 @@ const filteredVideos = computed(() => {
     list = list.filter(v => v.author?.trim() === selectedAccount.value);
   }
   if (selectedCategory.value !== 'all') {
-    list = list.filter(v => (v.category_tags || []).includes(selectedCategory.value));
+    list = list.filter(v => (v.category_tags || []).map(normalizeTag).includes(selectedCategory.value));
   }
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.toLowerCase();
     list = list.filter(v =>
       (v.title || '').toLowerCase().includes(q) ||
-      (v.author || '').toLowerCase().includes(q)
+      (v.author || '').toLowerCase().includes(q) ||
+      (v.category_tags || []).some(tag => normalizeTag(tag).includes(q))
     );
   }
   return list;
@@ -403,7 +299,7 @@ const playPrev = () => {
 
 const playSelect = (video) => { activeVideo.value = video; };
 
-// â”€â”€ Parental PIN Flow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Parental PIN Flow ──────────────────────────────────────────────────────────
 
 const openParentLock = () => {
   pinErrorMessage.value = '';
@@ -426,97 +322,18 @@ const verifyParentExitPin = async (input) => {
   pinErrorMessage.value = '';
 
   try {
-    const verified = await authStore.verifyParentPinOnly(pin);
+    const verified = await authStore.switchToParent(pin);
     if (verified) {
-      verifiedParentPin.value = pin;
       showPinModal.value = false;
-      onParentPinSuccess();
+      await router.push('/curator');
     } else {
       pinErrorMessage.value = 'Incorrect Parent PIN. Please try again.';
-      if (typeof input === 'object' && input?.onError) {
-        input.onError(pinErrorMessage.value);
-      }
     }
   } catch (err) {
     pinErrorMessage.value = err.message || 'PIN verification failed';
-    if (typeof input === 'object' && input?.onError) {
-      input.onError(pinErrorMessage.value);
-    }
   } finally {
     pinLoading.value = false;
   }
-};
-
-/**
- * Called by PinModal @success event â€” show Parental Control Sheet.
- * NEVER routes to /curator from here â€” that's a deliberate design choice.
- */
-const onParentPinSuccess = () => {
-  showPinModal.value = false;
-  pinErrorMessage.value = '';
-  quickApproveMessage.value = '';
-  showParentControlModal.value = true;
-};
-
-// â”€â”€ Parental Control Sheet Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-const handleQuickApproveStarterPack = async () => {
-  if (!activeProfile.value) return;
-  isApproving.value = true;
-  quickApproveMessage.value = '';
-  try {
-    await authStore.quickApproveForKid(activeProfile.value.id, {
-      pin: verifiedParentPin.value
-    });
-    await loadKidVideos();
-    quickApproveMessage.value = 'âœ“ Age-curated videos loaded for ' + activeProfile.value.name + '!';
-    setTimeout(() => { showParentControlModal.value = false; }, 1400);
-  } catch (err) {
-    quickApproveMessage.value = 'Failed: ' + (err.message || 'Unknown error');
-  } finally {
-    isApproving.value = false;
-  }
-};
-
-const handleQuickApproveUrl = async () => {
-  if (!quickApproveUrl.value || !activeProfile.value) return;
-  isApproving.value = true;
-  quickApproveMessage.value = '';
-  try {
-    await authStore.quickApproveForKid(activeProfile.value.id, {
-      pin: verifiedParentPin.value,
-      video_url: quickApproveUrl.value
-    });
-    await loadKidVideos();
-    quickApproveMessage.value = 'âœ“ Video approved and added to library!';
-    quickApproveUrl.value = '';
-    setTimeout(() => { showParentControlModal.value = false; }, 1400);
-  } catch (err) {
-    quickApproveMessage.value = 'Error: ' + (err.message || 'Unknown error');
-  } finally {
-    isApproving.value = false;
-  }
-};
-
-/** Go back to profile picker â€” does NOT enter curator */
-const handleSwitchProfile = () => {
-  showParentControlModal.value = false;
-  authStore.lockCurator();
-  router.push('/profiles');
-};
-
-/**
- * The ONLY path that legitimately goes to /curator from KidMode.
- * Requires the PIN to have already been verified (verifiedParentPin set).
- * Calls verifyAdultPin to properly unlock the curator and switch the active profile.
- */
-const handleEnterCuratorDashboard = async () => {
-  showParentControlModal.value = false;
-  const adultProfile = authStore.profiles.find(p => p.type === 'adult');
-  if (adultProfile && verifiedParentPin.value) {
-    await authStore.verifyAdultPin(adultProfile.id, verifiedParentPin.value);
-  }
-  router.push('/curator');
 };
 </script>
 
