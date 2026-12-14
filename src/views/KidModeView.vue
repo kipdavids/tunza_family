@@ -52,6 +52,20 @@
         <p class="text-sm font-medium">Opening safe video stream...</p>
       </div>
 
+      <!-- Screen-time limit reached -->
+      <div v-else-if="screenBlocked" class="kid-empty-box">
+        <div class="text-5xl mb-4">⏳</div>
+        <h3 class="text-xl font-bold mb-2">Time for a break</h3>
+        <p class="text-xs opacity-70 max-w-sm mx-auto mb-2">
+          {{ activeProfile?.name }} has reached the screen time set by a parent.
+        </p>
+        <p class="text-xs font-semibold mb-6">{{ blockedReasonText }}</p>
+        <button @click="openParentLock" class="kid-approve-btn">
+          <Lock class="w-4 h-4" />
+          <span>Ask a Parent</span>
+        </button>
+      </div>
+
       <!-- Empty State with parent handoff -->
       <div v-else-if="filteredVideos.length === 0" class="kid-empty-box">
         <div class="text-5xl mb-4">{{ isToddler ? '🧸' : isKid ? '🎈' : isTween ? '🚀' : '⚡' }}</div>
@@ -105,7 +119,7 @@
       :video="activeVideo"
       :dark="false"
       :lock-seconds="kidLockSeconds"
-      @close="activeVideo = null"
+      @close="onPlayerClose"
       @next="playNext"
       @prev="playPrev"
     />
@@ -151,6 +165,29 @@ const activeProfile = computed(() => authStore.activeProfile);
 
 // Toddler screen lock (idle timeout is parent-controlled, stored per account)
 const kidLockSeconds = ref(3);
+
+// Screen-time allowance (set by a parent in the curator dashboard)
+const screenUsage = ref(null);
+const screenBlocked = computed(() => Boolean(screenUsage.value?.blocked));
+const blockedReasonText = computed(() => {
+  const exceeded = screenUsage.value?.exceeded || {};
+  const labels = [];
+  if (exceeded.daily) labels.push('daily');
+  if (exceeded.weekly) labels.push('weekly');
+  if (exceeded.monthly) labels.push('monthly');
+  return labels.length ? `The ${labels.join(' and ')} limit is used up.` : '';
+});
+
+const checkScreenTime = async () => {
+  if (!activeProfile.value?.id) return;
+  try { screenUsage.value = await api.getWatchUsage(activeProfile.value.id); }
+  catch (_) { screenUsage.value = null; }
+};
+
+const onPlayerClose = () => {
+  activeVideo.value = null;
+  checkScreenTime();
+};
 
 
 const fetchKidLockSeconds = async () => {
@@ -233,7 +270,7 @@ onMounted(async () => {
     router.push('/profiles');
     return;
   }
-  await Promise.all([loadKidVideos(), fetchKidLockSeconds(), loadCategories()]);
+  await Promise.all([loadKidVideos(), fetchKidLockSeconds(), loadCategories(), checkScreenTime()]);
 });
 
 const loadCategories = async () => {

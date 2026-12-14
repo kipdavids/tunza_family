@@ -109,9 +109,38 @@ export const api = {
     body: JSON.stringify(data)
   }),
   getKidProfilesByCode: (householdCode) => apiRequest(`/profiles/kids?household_code=${encodeURIComponent(householdCode || '')}`),
-  askParentHelp: (profileId, account_id, household_code) => apiRequest(`/profiles/${profileId}/ask-parent`, {
+  redeemKidAccess: (code) => apiRequest('/profiles/kid-access', {
     method: 'POST',
-    body: JSON.stringify({ account_id, household_code })
+    body: JSON.stringify({ code })
+  }),
+  createKidAccessLink: (profileId, expiresDays = 7) => apiRequest(`/profiles/${profileId}/access-link`, {
+    method: 'POST',
+    body: JSON.stringify({ expires_days: expiresDays })
+  }),
+  revokeKidAccessLink: (linkId) => apiRequest(`/profiles/access-links/${linkId}`, { method: 'DELETE' }),
+
+  // Watch time, reports and screen-time limits
+  addWatchEvent: (data) => apiRequest('/watch/events', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  getWatchReport: (params = {}) => {
+    const sp = new URLSearchParams();
+    for (const key of ['period', 'from', 'to', 'profile_id']) {
+      if (params[key]) sp.append(key, params[key]);
+    }
+    const qs = sp.toString();
+    return apiRequest(`/watch/report${qs ? '?' + qs : ''}`);
+  },
+  getWatchLimits: () => apiRequest('/watch/limits'),
+  saveWatchLimits: (profileId, data) => apiRequest(`/watch/limits/${profileId}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  getWatchUsage: (profileId) => apiRequest(`/watch/usage/${profileId}`),
+  askParentHelp: (profileId, account_id, household_code, request_type) => apiRequest(`/profiles/${profileId}/ask-parent`, {
+    method: 'POST',
+    body: JSON.stringify({ account_id, household_code, request_type })
   }),
   getLoginRequests: (accountId) => apiRequest(`/profiles/login-requests/list${accountId ? `?account_id=${encodeURIComponent(accountId)}` : ''}`),
   getLoginRequest: (id) => apiRequest(`/profiles/login-requests/${id}`),

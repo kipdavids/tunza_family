@@ -146,6 +146,8 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import KidScreenLock from './KidScreenLock.vue';
+import { useAuthStore } from '../stores/authStore';
+import { api } from '../services/api';
 
 const props = defineProps({
   video: { type: Object, default: null },
@@ -181,6 +183,53 @@ const currentTime = ref(0);
 const duration = ref(0);
 const seeking = ref(false);
 const progressPercent = computed(() => duration.value > 0 ? Math.min(100, (currentTime.value / duration.value) * 100) : 0);
+
+// ── Watch-time ledger ───────────────────────────────────────────────────────
+// Counts 5-second ticks while the video plays and writes them to the API in
+// batches, so reports and screen-time limits have real data. Failures are
+// silent: watching must never be blocked by reporting.
+const authStore = useAuthStore();
+let watchSeconds = 0;
+let watchVideo = null;
+let watchStartedAt = new Date().toISOString();
+let watchTimer = null;
+
+function flushWatchTime() {
+  const seconds = Math.round(watchSeconds);
+  const video = watchVideo;
+  watchSeconds = 0;
+  watchVideo = null;
+  if (seconds < 5 || !video) return;
+  api.addWatchEvent({
+    profile_id: authStore.activeProfile?.id,
+    video_id: video.id,
+    video_title: video.title,
+    category_tags: Array.isArray(video.category_tags) ? video.category_tags : [],
+    seconds,
+    started_at: watchStartedAt
+  }).catch(() => {});
+  watchStartedAt = new Date().toISOString();
+}
+
+function startWatchTimer() {
+  if (watchTimer) return;
+  if (!watchVideo) watchVideo = props.video;
+  watchTimer = setInterval(() => {
+    watchSeconds += 5;
+    // Flush every five minutes so a long video is never lost.
+    if (watchSeconds >= 300) flushWatchTime();
+  }, 5000);
+}
+
+function stopWatchTimer() {
+  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+  flushWatchTime();
+}
+
+watch(isPlaying, (playing) => {
+  if (playing) startWatchTimer();
+  else stopWatchTimer();
+});
 
 const hasPrev = computed(() => true);
 
@@ -249,7 +298,7 @@ function toggleMute() {
   applyVolume();
 }
 
-function close() { void leaveFullscreen(); emit('close'); }
+function close() { stopWatchTimer(); void leaveFullscreen(); emit('close'); }
 
 function targetOrigin() {
   // Never use '*': derive the origin from the actual embed, falling back to
@@ -423,6 +472,7 @@ function togglePlayback() {
 watch(() => props.lockEnabled, (value) => { lockOn.value = value; });
 
 watch(() => props.video?.id, async () => {
+  stopWatchTimer();
   currentTime.value = 0;
   duration.value = 0;
   paused.value = true;
@@ -508,6 +558,7 @@ onMounted(async () => {
   await initYouTubePlayer();
 });
 onUnmounted(() => {
+  stopWatchTimer();
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
   void exitNativeFullscreen();

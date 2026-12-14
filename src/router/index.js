@@ -14,6 +14,7 @@ import AuthView from '../views/AuthView.vue';
 import WatchSharedView from '../views/WatchSharedView.vue';
 import ShareToolView from '../views/ShareToolView.vue';
 import KidsAppView from '../views/KidsAppView.vue';
+import KidAccessView from '../views/KidAccessView.vue';
 import ResetPasswordView from '../views/ResetPasswordView.vue';
 
 // ---------------------------------------------------------------------------
@@ -138,6 +139,11 @@ const routes = [
     path: '/kid',
     name: 'kid-mode',
     component: KidModeView
+  },
+  {
+    path: '/kid-access',
+    name: 'kid-access',
+    component: KidAccessView
   },
   {
     path: '/adult',

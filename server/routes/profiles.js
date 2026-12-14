@@ -442,14 +442,15 @@ router.post('/:id/ask-parent', async (req, res) => {
     const prof = await db.execute({ sql: `SELECT id, account_id, name FROM profiles WHERE id = ? AND account_id = ?`, args: [id, accountId] });
     if (prof.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
     if (req.session?.role === 'kid' && req.session.profile_id !== id) return res.status(403).json({ error: 'A child device can only request help for its own profile.' });
+    const requestType = ['login', 'access_link'].includes(String(req.body?.request_type)) ? String(req.body.request_type) : 'login';
     // reuse recent pending request if any
-    const existing = await db.execute({ sql: `SELECT id, status, created_at FROM kid_login_requests WHERE profile_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, args: [id] });
+    const existing = await db.execute({ sql: `SELECT id, status, created_at, COALESCE(request_type,'login') AS request_type FROM kid_login_requests WHERE profile_id = ? AND status = 'pending' AND COALESCE(request_type,'login') = ? ORDER BY created_at DESC LIMIT 1`, args: [id, requestType] });
     if (existing.rows.length > 0) {
       return res.json({ success: true, request: existing.rows[0], profile_name: prof.rows[0].name });
     }
     const reqId = 'klr_' + crypto.randomBytes(24).toString('hex');
-    await db.execute({ sql: `INSERT INTO kid_login_requests (id, account_id, profile_id, status) VALUES (?, ?, ?, 'pending')`, args: [reqId, accountId, id] });
-    res.json({ success: true, request: { id: reqId, status: 'pending' }, profile_name: prof.rows[0].name });
+    await db.execute({ sql: `INSERT INTO kid_login_requests (id, account_id, profile_id, status, request_type) VALUES (?, ?, ?, 'pending', ?)`, args: [reqId, accountId, id, requestType] });
+    res.json({ success: true, request: { id: reqId, status: 'pending', request_type: requestType }, profile_name: prof.rows[0].name });
   } catch (err) {
     console.error('ask-parent error:', err);
     res.status(500).json({ error: err.message });
@@ -462,7 +463,7 @@ router.get('/login-requests/list', async (req, res) => {
     const accountId = req.session?.role === 'parent' ? req.session.account_id : null;
     if (!accountId) return res.status(401).json({ error: 'A signed-in parent is required.' });
     const r = await db.execute({
-      sql: `SELECT r.id, r.profile_id, r.status, r.created_at, p.name as profile_name, p.avatar, p.username, p.age_band
+      sql: `SELECT r.id, r.profile_id, r.status, r.created_at, COALESCE(r.request_type,'login') AS request_type, p.name as profile_name, p.avatar, p.username, p.age_band
             FROM kid_login_requests r JOIN profiles p ON p.id = r.profile_id
             WHERE r.account_id = ? AND r.status = 'pending' ORDER BY r.created_at DESC`,
       args: [accountId]
@@ -534,6 +535,147 @@ router.delete('/:id', async (req, res) => {
     res.json({ message: 'Profile deleted successfully' });
   } catch (err) {
     console.error('Error deleting profile:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Kid access links ─────────────────────────────────────────────────────────
+// A parent generates a link; the kid opens it once on their device and gets a
+// long-lived kid session. No username or password needed.
+const ACCESS_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateAccessCode() {
+  let out = '';
+  for (let i = 0; i < 8; i++) out += ACCESS_ALPHABET[crypto.randomInt(ACCESS_ALPHABET.length)];
+  return out.slice(0, 4) + '-' + out.slice(4);
+}
+
+function normalizeAccessCode(code) {
+  return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function hashAccessCode(code) {
+  return crypto.createHash('sha256').update(normalizeAccessCode(code)).digest('hex');
+}
+
+// POST /api/profiles/kid-access - redeem an access code on a kid device
+router.post('/kid-access', async (req, res) => {
+  try {
+    const code = req.body?.code;
+    if (!normalizeAccessCode(code)) return res.status(400).json({ error: 'Enter the code from your parent.' });
+
+    const row = await db.execute({
+      sql: `SELECT l.*, p.name, p.avatar, p.type, p.age_band, COALESCE(p.status,'active') AS profile_status, COALESCE(p.password_rev,'') AS password_rev
+            FROM kid_access_links l JOIN profiles p ON p.id = l.profile_id
+            WHERE l.code_hash = ? AND l.revoked_at IS NULL`,
+      args: [hashAccessCode(code)]
+    });
+    const link = row.rows[0];
+    if (!link) return res.status(404).json({ error: 'This link is not valid. Ask your parent for a new one.' });
+    if (link.expires_at && new Date(link.expires_at) < new Date()) {
+      return res.status(410).json({ error: 'This link expired. Ask your parent for a new one.' });
+    }
+    if (link.type !== 'child') return res.status(400).json({ error: 'This link is not for a kid profile.' });
+    if (link.profile_status === 'dormant_locked') {
+      return res.status(403).json({ error: 'This profile is paused. Ask your parent.' });
+    }
+
+    const session = await createSession({
+      account_id: link.account_id,
+      profile_id: link.profile_id,
+      role: 'kid',
+      device_label: req.body?.device_label || req.headers['user-agent']
+    });
+
+    await db.execute({
+      sql: `UPDATE kid_access_links SET use_count = use_count + 1, last_used_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      args: [link.id]
+    });
+
+    res.json({
+      success: true,
+      session_token: session.token,
+      session_expires_at: session.expires_at,
+      profile: {
+        id: link.profile_id,
+        account_id: link.account_id,
+        name: link.name,
+        avatar: link.avatar,
+        type: 'child',
+        age_band: link.age_band,
+        password_rev: link.password_rev
+      }
+    });
+  } catch (err) {
+    console.error('kid-access error:', err);
+    res.status(500).json({ error: 'Could not use this link. Try again.' });
+  }
+});
+
+// POST /api/profiles/:id/access-link - parent creates/replaces a kid access link
+router.post('/:id/access-link', async (req, res) => {
+  try {
+    if (!req.session?.account_id || req.session.role !== 'parent') {
+      return res.status(401).json({ error: 'A signed-in parent is required.' });
+    }
+    const profileRes = await db.execute({
+      sql: `SELECT id, name, type FROM profiles WHERE id = ? AND account_id = ?`,
+      args: [req.params.id, req.session.account_id]
+    });
+    const kid = profileRes.rows[0];
+    if (!kid) return res.status(404).json({ error: 'Profile not found in this household.' });
+    if (kid.type !== 'child') return res.status(400).json({ error: 'Access links are only for kid profiles.' });
+
+    const raw = generateAccessCode();
+    const id = 'kal_' + Date.now() + '_' + crypto.randomBytes(4).toString('hex');
+    const days = Math.min(Math.max(Number(req.body?.expires_days) || 7, 1), 90);
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+    // One active link per kid: creating a new one revokes the old one.
+    await db.execute({
+      sql: `UPDATE kid_access_links SET revoked_at = CURRENT_TIMESTAMP WHERE profile_id = ? AND revoked_at IS NULL`,
+      args: [kid.id]
+    });
+    await db.execute({
+      sql: `INSERT INTO kid_access_links (id, account_id, profile_id, code_hash, created_by_profile_id, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+      args: [id, req.session.account_id, kid.id, hashAccessCode(raw), req.session.profile_id || null, expiresAt]
+    });
+
+    // Any pending "I need a new link" request for this kid is now resolved.
+    await db.execute({
+      sql: `UPDATE kid_login_requests SET status = 'approved', resolved_at = CURRENT_TIMESTAMP, resolved_by_profile_id = ?
+            WHERE profile_id = ? AND status = 'pending' AND COALESCE(request_type, 'login') = 'access_link'`,
+      args: [req.session.profile_id || null, kid.id]
+    });
+
+    res.status(201).json({
+      success: true,
+      code: raw,
+      url_path: `#/kid-access?code=${encodeURIComponent(raw)}`,
+      expires_at: expiresAt,
+      profile: { id: kid.id, name: kid.name }
+    });
+  } catch (err) {
+    console.error('access-link error:', err);
+    res.status(500).json({ error: 'Could not create the access link.' });
+  }
+});
+
+// DELETE /api/profiles/access-links/:id - revoke one link
+router.delete('/access-links/:id', async (req, res) => {
+  try {
+    if (!req.session?.account_id || req.session.role !== 'parent') {
+      return res.status(401).json({ error: 'A signed-in parent is required.' });
+    }
+    const result = await db.execute({
+      sql: `UPDATE kid_access_links SET revoked_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND account_id = ? AND revoked_at IS NULL`,
+      args: [req.params.id, req.session.account_id]
+    });
+    if (!Number(result.rowsAffected || 0)) return res.status(404).json({ error: 'Link not found.' });
+    res.json({ success: true });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

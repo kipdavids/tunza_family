@@ -47,6 +47,10 @@
               </button>
             </div>
             <div v-if="kidsLookupError" class="error">{{ kidsLookupError }}</div>
+            <p class="hh-alt">
+              Have a one-click link from your parent?
+              <router-link to="/kid-access" class="foot-link">Open it here →</router-link>
+            </p>
           </div>
 
           <div v-else-if="kidProfiles.length === 0" class="empty">
@@ -439,6 +443,7 @@ onUnmounted(() => {
 .hh-row { display: flex; gap: 10px; }
 .hh-row .field { flex: 1; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
 .hh-row .action { flex: 0 0 auto; padding-inline: 18px; }
+.hh-alt { margin-top: 12px; font-size: 12px; color: var(--ink-soft, #5b6f84); }
 .requests { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line,#e7e2d6); }
 .requests-head { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700; color:var(--ink,#12233a); margin-bottom:10px; }
 .link-btn { background:none; border:0; color:var(--teal,#1d8f76); font:inherit; font-size:12px; font-weight:700; cursor:pointer; padding:0; }

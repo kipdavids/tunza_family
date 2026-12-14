@@ -83,7 +83,42 @@
             <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/15">{{ profiles.length }}</span>
           </button>
 
+          <button
+            @click="openNotificationsTab"
+            :class="[
+              'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition',
+              activeViewTab === 'notifications' ? 'bg-white/15 text-white font-bold shadow-sm' : 'opacity-80 hover:opacity-100 hover:bg-white/5'
+            ]"
+            :style="activeViewTab === 'notifications' ? { borderLeft: '3px solid var(--sidebar-accent, #1d8f76)' } : {}"
+          >
+            <div class="flex items-center space-x-2.5"><span>🔔</span><span>Notifications</span></div>
+            <span v-if="notifications.length" class="px-2 py-0.5 rounded-full text-[10px] bg-rose-500/30 text-rose-200 font-bold">{{ notifications.length }}</span>
+            <span v-else class="px-2 py-0.5 rounded-full text-[10px] bg-white/15">0</span>
+          </button>
+
           <div class="pt-3 pb-1 px-2 text-[10px] font-bold uppercase tracking-wider opacity-60">Manage</div>
+
+          <button
+            @click="openReportsTab"
+            :class="[
+              'w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl transition',
+              activeViewTab === 'reports' ? 'bg-white/15 text-white font-bold shadow-sm' : 'opacity-80 hover:opacity-100 hover:bg-white/5'
+            ]"
+            :style="activeViewTab === 'reports' ? { borderLeft: '3px solid var(--sidebar-accent, #1d8f76)' } : {}"
+          >
+            <span>📊</span><span>Reports</span>
+          </button>
+
+          <button
+            @click="openScreenTimeTab"
+            :class="[
+              'w-full flex items-center space-x-2.5 px-3.5 py-2 rounded-xl transition',
+              activeViewTab === 'screentime' ? 'bg-white/15 text-white font-bold shadow-sm' : 'opacity-80 hover:opacity-100 hover:bg-white/5'
+            ]"
+            :style="activeViewTab === 'screentime' ? { borderLeft: '3px solid var(--sidebar-accent, #1d8f76)' } : {}"
+          >
+            <span>⏱️</span><span>Screen time</span>
+          </button>
 
           <button
             @click="showKidPreview"
@@ -1533,6 +1568,153 @@
             </p>
           </div>
         </div>
+
+        <!-- NOTIFICATIONS -->
+        <div v-else-if="activeViewTab === 'notifications'" class="space-y-6">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-bold" :style="{ color: 'var(--ink, #12233a)' }">🔔 Notifications</h3>
+              <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Requests from kid devices and the links they need.</p>
+            </div>
+            <button type="button" @click="loadNotifications" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:opacity-80" :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--teal, #1d8f76)' }">Refresh</button>
+          </div>
+
+          <div v-if="notificationsLoading" class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Loading…</div>
+          <div v-else-if="notifications.length === 0" class="rounded-2xl border p-8 text-center text-xs" :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink-soft, #64748b)', backgroundColor: 'var(--card, #ffffff)' }">
+            You're all caught up. Kid requests will appear here.
+          </div>
+          <div v-else class="space-y-3">
+            <div v-for="n in notifications" :key="n.id" class="rounded-2xl border p-4 flex items-center gap-3" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--card, #ffffff)' }">
+              <span class="text-2xl">{{ n.avatar || '🧒' }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold" :style="{ color: 'var(--ink, #12233a)' }">{{ n.profile_name }}</p>
+                <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                  {{ n.request_type === 'access_link' ? 'Lost their link and wants a new one' : 'Wants to log in' }}
+                  · {{ formatSubDate(n.created_at) }}
+                </p>
+              </div>
+              <button type="button" @click="createAccessLinkFor(n)" :disabled="accessLinkBusyId === n.profile_id" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50" :style="{ backgroundColor: 'var(--accent-primary, #1d8f76)' }">
+                {{ accessLinkBusyId === n.profile_id ? '…' : 'Create link' }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="accessLinkResult" class="rounded-2xl border p-5 space-y-3" :style="{ borderColor: 'var(--teal, #1d8f76)', backgroundColor: 'var(--card, #ffffff)' }">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-bold" :style="{ color: 'var(--ink, #12233a)' }">Access link for {{ accessLinkResult.profile?.name }}</h4>
+              <button type="button" class="text-xs opacity-60 hover:opacity-100" aria-label="Dismiss link" @click="accessLinkResult = null">✕</button>
+            </div>
+            <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">Send this to your child. It works until {{ formatSubDate(accessLinkResult.expires_at) }} and can be replaced at any time.</p>
+            <div class="flex items-center gap-2">
+              <input id="access-link-url" readonly :value="accessLinkFullUrl" aria-label="Kid access link" class="flex-1 min-w-0 rounded-xl border px-3 py-2 text-xs font-mono" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)', color: 'var(--ink, #12233a)' }" />
+              <button type="button" @click="copyAccessLink" class="px-3.5 py-2 rounded-xl text-xs font-bold border" :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--teal, #1d8f76)' }">{{ accessLinkCopied ? 'Copied ✓' : 'Copy' }}</button>
+            </div>
+            <p class="font-mono text-base font-black tracking-[0.25em]" :style="{ color: 'var(--ink, #12233a)' }">{{ accessLinkResult.code }}</p>
+          </div>
+        </div>
+
+        <!-- REPORTS -->
+        <div v-else-if="activeViewTab === 'reports'" class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-bold" :style="{ color: 'var(--ink, #12233a)' }">📊 Watch reports</h3>
+              <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Watch time, frequency and top categories per profile.</p>
+            </div>
+            <div class="flex gap-1 p-1 rounded-xl" role="tablist" aria-label="Report period" :style="{ backgroundColor: 'var(--paper, #f8fafc)' }">
+              <button v-for="p in ['daily', 'weekly', 'monthly']" :key="p" type="button" role="tab" :aria-selected="reportPeriod === p" @click="setReportPeriod(p)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition" :style="reportPeriod === p ? { backgroundColor: 'var(--accent-primary, #1d8f76)', color: '#fff' } : { color: 'var(--ink-soft, #64748b)' }">{{ p }}</button>
+            </div>
+          </div>
+
+          <div v-if="reportLoading" class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Building report…</div>
+          <div v-else-if="reportData && reportData.report.length === 0" class="rounded-2xl border p-8 text-center text-xs" :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink-soft, #64748b)' }">No profiles yet.</div>
+          <div v-else-if="reportData" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div v-for="row in reportData.report" :key="row.profile.id" class="rounded-2xl border p-5 space-y-4" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--card, #ffffff)' }">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl">{{ row.profile.avatar || '👤' }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-bold truncate" :style="{ color: 'var(--ink, #12233a)' }">{{ row.profile.name }}</p>
+                  <p class="text-[10px] uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">{{ row.profile.type === 'adult' ? 'Parent' : (row.profile.age_band || 'Kid') + ' yrs' }}</p>
+                </div>
+                <span class="text-lg font-black" :style="{ color: 'var(--teal, #1d8f76)' }">{{ formatMinutes(row.total_minutes) }}</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl py-2" :style="{ backgroundColor: 'var(--paper, #f8fafc)' }"><b class="block text-sm">{{ row.total_minutes }}</b><span class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">minutes</span></div>
+                <div class="rounded-xl py-2" :style="{ backgroundColor: 'var(--paper, #f8fafc)' }"><b class="block text-sm">{{ row.sessions }}</b><span class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">sessions</span></div>
+                <div class="rounded-xl py-2" :style="{ backgroundColor: 'var(--paper, #f8fafc)' }"><b class="block text-sm">{{ row.videos }}</b><span class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">videos</span></div>
+              </div>
+
+              <div>
+                <div class="flex items-end gap-1 h-24" role="img" :aria-label="reportSummary(row)">
+                  <div v-for="b in row.series" :key="b.key" class="flex-1 rounded-t transition-all" :style="{ height: barHeight(b.seconds, row.series), backgroundColor: 'var(--teal, #1d8f76)', opacity: b.seconds ? 0.85 : 0.18 }" :title="formatBucketLabel(b.key) + ': ' + formatMinutes(Math.round(b.seconds / 60))"></div>
+                </div>
+                <div class="flex justify-between text-[9px] mt-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                  <span>{{ formatBucketLabel(row.series[0]?.key) }}</span>
+                  <span>{{ formatBucketLabel(row.series[row.series.length - 1]?.key) }}</span>
+                </div>
+              </div>
+
+              <div v-if="row.category_ranking.length" class="space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">Top categories</p>
+                <div v-for="(c, i) in row.category_ranking.slice(0, 6)" :key="c.tag" class="flex items-center gap-2 text-[11px]">
+                  <span class="w-3 text-right opacity-60">{{ i + 1 }}</span>
+                  <span class="w-24 truncate capitalize" :style="{ color: 'var(--ink, #12233a)' }">{{ c.tag }}</span>
+                  <div class="flex-1 h-2 rounded-full overflow-hidden" :style="{ backgroundColor: 'var(--paper, #f8fafc)' }">
+                    <div class="h-full rounded-full" :style="{ width: categoryPct(c.seconds, row.category_ranking), backgroundColor: 'var(--teal, #1d8f76)' }"></div>
+                  </div>
+                  <span class="w-10 text-right" :style="{ color: 'var(--ink-soft, #64748b)' }">{{ formatMinutes(Math.round(c.seconds / 60)) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCREEN TIME -->
+        <div v-else-if="activeViewTab === 'screentime'" class="space-y-5">
+          <div>
+            <h3 class="text-lg font-bold" :style="{ color: 'var(--ink, #12233a)' }">⏱️ Screen time</h3>
+            <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Set daily, weekly and monthly allowances per profile. Leave a field empty for no limit. A kid is locked out as soon as any limit is reached.</p>
+          </div>
+
+          <div v-if="limitsLoading" class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">Loading…</div>
+          <div v-else class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div v-for="row in limitRows" :key="row.profile.id" class="rounded-2xl border p-5 space-y-3" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--card, #ffffff)' }">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl">{{ row.profile.avatar || '👤' }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-bold truncate" :style="{ color: 'var(--ink, #12233a)' }">{{ row.profile.name }}</p>
+                  <p class="text-[10px] uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">{{ row.profile.type === 'adult' ? 'Parent' : 'Kid' }}</p>
+                </div>
+                <span v-if="row.usage?.blocked" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600">Limit reached</span>
+              </div>
+              <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                Used today {{ formatMinutes(Math.round((row.usage?.used_seconds?.today || 0) / 60)) }}
+                · this week {{ formatMinutes(Math.round((row.usage?.used_seconds?.week || 0) / 60)) }}
+                · this month {{ formatMinutes(Math.round((row.usage?.used_seconds?.month || 0) / 60)) }}
+              </p>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="block text-[10px] font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                  Daily (min)
+                  <input v-model.number="row.daily_minutes" type="number" min="0" max="1440" placeholder="No limit" class="mt-1 w-full rounded-lg border px-2 py-1.5 text-xs" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)', color: 'var(--ink, #12233a)' }" />
+                </label>
+                <label class="block text-[10px] font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                  Weekly (min)
+                  <input v-model.number="row.weekly_minutes" type="number" min="0" max="10080" placeholder="No limit" class="mt-1 w-full rounded-lg border px-2 py-1.5 text-xs" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)', color: 'var(--ink, #12233a)' }" />
+                </label>
+                <label class="block text-[10px] font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                  Monthly (min)
+                  <input v-model.number="row.monthly_minutes" type="number" min="0" max="44640" placeholder="No limit" class="mt-1 w-full rounded-lg border px-2 py-1.5 text-xs" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)', color: 'var(--ink, #12233a)' }" />
+                </label>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">Changes apply the next time the kid opens Tunza.</span>
+                <button type="button" @click="saveLimitRow(row)" :disabled="limitsSavingId === row.profile.id" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50" :style="{ backgroundColor: 'var(--accent-primary, #1d8f76)' }">
+                  {{ limitsSavingId === row.profile.id ? 'Saving…' : 'Save limits' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
 
@@ -1964,6 +2146,148 @@ async function saveKidLockSetting() {
   }
 }
 
+// ── Notifications & kid access links ────────────────────────────────────────
+const notifications = ref([]);
+const notificationsLoading = ref(false);
+const accessLinkBusyId = ref('');
+const accessLinkResult = ref(null);
+const accessLinkCopied = ref(false);
+const accessLinkFullUrl = computed(() => accessLinkResult.value
+  ? `${window.location.origin}${window.location.pathname}#/kid-access?code=${encodeURIComponent(accessLinkResult.value.code)}`
+  : '');
+
+async function loadNotifications() {
+  notificationsLoading.value = true;
+  try { notifications.value = await api.getLoginRequests(); }
+  catch (_) { notifications.value = []; }
+  finally { notificationsLoading.value = false; }
+}
+
+function openNotificationsTab() {
+  activeViewTab.value = 'notifications';
+  void loadNotifications();
+}
+
+async function createAccessLinkFor(n) {
+  if (!n?.profile_id) return;
+  accessLinkBusyId.value = n.profile_id;
+  try {
+    const res = await api.createKidAccessLink(n.profile_id, 7);
+    accessLinkResult.value = res;
+    accessLinkCopied.value = false;
+    await loadNotifications();
+    showToast({ title: 'Access link ready', body: `Send it to ${n.profile_name}.`, tone: 'success' });
+  } catch (err) {
+    showToast({ title: 'Could not create the link', body: err.message, tone: 'error' });
+  } finally {
+    accessLinkBusyId.value = '';
+  }
+}
+
+async function copyAccessLink() {
+  if (!accessLinkFullUrl.value) return;
+  try {
+    await navigator.clipboard.writeText(accessLinkFullUrl.value);
+    accessLinkCopied.value = true;
+    setTimeout(() => { accessLinkCopied.value = false; }, 2000);
+  } catch (_) {}
+}
+
+// ── Reports ────────────────────────────────────────────────────────────────
+const reportPeriod = ref('daily');
+const reportLoading = ref(false);
+const reportData = ref(null);
+
+function openReportsTab() {
+  activeViewTab.value = 'reports';
+  void loadReport();
+}
+
+async function loadReport() {
+  reportLoading.value = true;
+  try { reportData.value = await api.getWatchReport({ period: reportPeriod.value }); }
+  catch (_) { reportData.value = null; }
+  finally { reportLoading.value = false; }
+}
+
+async function setReportPeriod(p) {
+  reportPeriod.value = p;
+  await loadReport();
+}
+
+const formatMinutes = (mins) => {
+  const m = Math.max(0, Math.round(Number(mins) || 0));
+  if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return h + 'h' + (rest ? ' ' + rest + 'm' : '');
+};
+
+function formatBucketLabel(key) {
+  if (!key) return '';
+  const [y, m, d] = String(key).split('-');
+  if (!m) return String(key);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return d ? `${Number(d)} ${months[Number(m) - 1]}` : `${months[Number(m) - 1]} ${y}`;
+}
+
+function barHeight(seconds, series) {
+  const max = Math.max(1, ...series.map(s => Number(s.seconds) || 0));
+  const pct = Math.round(((Number(seconds) || 0) / max) * 100);
+  return Math.max(seconds ? 6 : 2, pct) + '%';
+}
+
+function categoryPct(seconds, ranking) {
+  const max = Math.max(1, ...ranking.map(r => Number(r.seconds) || 0));
+  return Math.round(((Number(seconds) || 0) / max) * 100) + '%';
+}
+
+function reportSummary(row) {
+  return `${row.profile.name}: ${row.total_minutes} minutes over ${row.sessions} sessions`;
+}
+
+// ── Screen time ────────────────────────────────────────────────────────────
+const limitRows = ref([]);
+const limitsLoading = ref(false);
+const limitsSavingId = ref('');
+
+function openScreenTimeTab() {
+  activeViewTab.value = 'screentime';
+  void loadLimits();
+}
+
+async function loadLimits() {
+  limitsLoading.value = true;
+  try {
+    const rows = await api.getWatchLimits();
+    limitRows.value = (rows || []).map(r => ({ ...r, usage: null }));
+    await Promise.all(limitRows.value.map(async (row) => {
+      try { row.usage = await api.getWatchUsage(row.profile.id); } catch (_) {}
+    }));
+  } catch (err) {
+    showToast({ title: 'Could not load screen time', body: err.message, tone: 'error' });
+  } finally {
+    limitsLoading.value = false;
+  }
+}
+
+async function saveLimitRow(row) {
+  limitsSavingId.value = row.profile.id;
+  try {
+    await api.saveWatchLimits(row.profile.id, {
+      daily_minutes: row.daily_minutes,
+      weekly_minutes: row.weekly_minutes,
+      monthly_minutes: row.monthly_minutes
+    });
+    showToast({ title: 'Screen time saved', body: row.profile.name, tone: 'success' });
+    await loadLimits();
+  } catch (err) {
+    showToast({ title: 'Could not save', body: err.message, tone: 'error' });
+  } finally {
+    limitsSavingId.value = '';
+  }
+}
+
 async function loadBillingData() {
   try {
     const [sub, history] = await Promise.all([
@@ -2022,6 +2346,7 @@ onMounted(async () => {
   }
   if (route.query.setup === 'pin') await openSettingsTab();
   await loadAllData();
+  void loadNotifications();
 });
 
 const onChildSaved = async (msg = 'Saved') => {

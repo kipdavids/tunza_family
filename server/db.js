@@ -683,6 +683,7 @@ async function initDb() {
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL,
       profile_id TEXT NOT NULL,
+      request_type TEXT DEFAULT 'login',
       status TEXT DEFAULT 'pending',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       resolved_at DATETIME,
@@ -690,6 +691,60 @@ async function initDb() {
       FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
     )
   `);
+  try { await db.execute(`ALTER TABLE kid_login_requests ADD COLUMN request_type TEXT DEFAULT 'login'`); } catch (_) {}
+
+  // One-click access links for kid devices. A parent generates a code; the kid
+  // opens /#/kid-access?code=… once and the device gets a long-lived kid
+  // session. Only the hash of the code is stored.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS kid_access_links (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      profile_id TEXT NOT NULL,
+      code_hash TEXT UNIQUE NOT NULL,
+      created_by_profile_id TEXT,
+      expires_at DATETIME,
+      use_count INTEGER DEFAULT 0,
+      last_used_at DATETIME,
+      revoked_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+    )
+  `);
+
+  // Watch-time ledger. Every kid/parent playback session writes one row.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS watch_events (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      profile_id TEXT NOT NULL,
+      video_id TEXT,
+      video_title TEXT,
+      category_tags TEXT DEFAULT '[]',
+      seconds INTEGER NOT NULL DEFAULT 0,
+      started_at DATETIME,
+      ended_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+    )
+  `);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_watch_events_account_time ON watch_events (account_id, ended_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_watch_events_profile_time ON watch_events (profile_id, ended_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_kid_access_links_hash ON kid_access_links (code_hash)`);
+
+  // Per-profile screen time allowances (minutes; NULL = no limit).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS screen_time_limits (
+      profile_id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      daily_minutes INTEGER,
+      weekly_minutes INTEGER,
+      monthly_minutes INTEGER,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+    )
+  `);
+
   console.log('✅ Tunza database initialized successfully.');
 }
 

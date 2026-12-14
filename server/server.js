@@ -21,6 +21,7 @@ const adminRouter = require('./routes/admin');
 const accountRouter = require('./routes/account');
 const categoriesRouter = require('./routes/categories');
 const safetyRouter = require('./routes/safety');
+const watchRouter = require('./routes/watch');
 
 const app = express();
 app.disable('x-powered-by');
@@ -163,6 +164,7 @@ const mountRoutes = (prefix) => {
   app.use(`${prefix}/admin`, adminRouter);
   app.use(`${prefix}/account`, accountRouter);
   app.use(`${prefix}/safety`, safetyRouter);
+  app.use(`${prefix}/watch`, watchRouter);
 };
 
 mountRoutes('/api');
