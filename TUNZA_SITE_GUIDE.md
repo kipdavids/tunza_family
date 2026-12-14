@@ -322,6 +322,7 @@ One card in two modes (toggled by tabs or `?mode=register|login`):
 - **Register:** name, email, PIN (4–8 digits) + confirm PIN, and "Keep me signed in on this device". "Create Family Account."
 - **Sign in:** email + PIN.
 - **Saved accounts:** accounts used on this device appear as "continue as" cards; tapping one fills the email and asks for the PIN. They can be removed individually.
+- **Forgot PIN?** opens a set/reset panel: email + the PIN of a parent profile in that household + a new PIN (4–8 digits). This is also how an existing account gets its first sign-in PIN.
 - No Google sign-in: the flow is email + PIN only.
 - On success both flows go to `/profiles`.
 - Backend: `POST /api/auth/register|login`. The PIN is bcrypt-hashed (stored in `users.password_hash`), a session token is issued, and registration creates a new `accounts` row, a `users` row, and the parent's own adult profile (with the same PIN).
@@ -755,6 +756,7 @@ All routes are mounted at both `/api` and `/tunza/api`. Identity is passed in he
 - `POST /api/auth/google` `{uid, name, email, avatar?, plan?}` → returns `session_token`
 - `GET /api/auth/session` → current session, account and profile
 - `POST /api/auth/logout` → revokes this device's session
+- `POST /api/auth/set-pin` `{new_pin, email?, profile_pin?}` → sets/resets the account sign-in PIN (valid session, or email + a parent profile PIN)
 
 ### API tokens
 - `GET /api/auth/tokens`

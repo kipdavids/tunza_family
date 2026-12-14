@@ -302,4 +302,62 @@ router.post('/logout', async (req, res) => {
   }
 });
 
+// POST /api/auth/set-pin - set or reset the account sign-in PIN.
+// Two ways to prove ownership:
+//   1. A valid device session (already signed in) + new_pin.
+//   2. Recovery: email + an adult profile PIN of that household + new_pin.
+// This is how an account like david@tunza.app gets its first sign-in PIN.
+router.post('/set-pin', async (req, res) => {
+  try {
+    const { new_pin, email, profile_pin } = req.body;
+    if (!/^\d{4,8}$/.test(String(new_pin ?? ''))) {
+      return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
+    }
+
+    let user = null;
+
+    if (req.session?.account_id) {
+      const r = await db.execute({
+        sql: `SELECT * FROM users WHERE account_id = ?
+              ORDER BY CASE WHEN is_admin = 1 THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+        args: [req.session.account_id]
+      });
+      user = r.rows[0] || null;
+    } else if (email && profile_pin) {
+      const u = await db.execute({
+        sql: `SELECT * FROM users WHERE LOWER(email) = LOWER(?)`,
+        args: [String(email).trim()]
+      });
+      user = u.rows[0] || null;
+      if (!user) return res.status(404).json({ error: 'No account found with that email.' });
+
+      const adults = await db.execute({
+        sql: `SELECT id, pin_hash FROM profiles WHERE account_id = ? AND type = 'adult'`,
+        args: [user.account_id]
+      });
+      let ok = false;
+      for (const adult of adults.rows) {
+        if (adult.pin_hash && await bcrypt.compare(String(profile_pin), adult.pin_hash)) { ok = true; break; }
+      }
+      if (!ok) return res.status(401).json({ error: 'That parent profile PIN is not correct.' });
+    } else {
+      return res.status(401).json({ error: 'Sign in first, or provide your email and a parent profile PIN.' });
+    }
+
+    if (!user) return res.status(404).json({ error: 'No sign-in account exists for this household yet.' });
+
+    const hash = await bcrypt.hash(String(new_pin), 10);
+    await db.execute({ sql: `UPDATE users SET password_hash = ? WHERE id = ?`, args: [hash, user.id] });
+
+    res.json({
+      success: true,
+      message: 'PIN saved. Sign in with your email and the new PIN.',
+      email: user.email
+    });
+  } catch (err) {
+    console.error('Error setting PIN:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

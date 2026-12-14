@@ -12,7 +12,7 @@
           {{ mode === 'register' ? 'Already have an account?' : "Don't have an account?" }}
         </span>
         <button
-          @click="mode = mode === 'register' ? 'login' : 'register'"
+          @click="mode = mode === 'register' ? 'login' : 'register'; showReset = false"
           class="text-xs font-bold px-3 py-1.5 rounded-full border transition hover:opacity-80"
           :style="{ backgroundColor: 'var(--accent-soft, rgba(29,143,118,0.12))', borderColor: 'var(--teal, #1d8f76)', color: 'var(--teal, #1d8f76)' }"
         >
@@ -79,7 +79,7 @@
         <div class="flex p-1 rounded-2xl mb-5 border" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #e2e8f0)' }">
           <button
             type="button"
-            @click="mode = 'register'"
+            @click="mode = 'register'; showReset = false"
             class="flex-1 py-1.5 rounded-xl text-xs font-bold transition-all text-center"
             :class="mode === 'register' ? 'shadow-sm' : 'opacity-60 hover:opacity-100'"
             :style="mode === 'register' ? { backgroundColor: 'var(--card, #ffffff)', color: 'var(--ink, #12233a)' } : { color: 'var(--ink-soft, #64748b)' }"
@@ -88,7 +88,7 @@
           </button>
           <button
             type="button"
-            @click="mode = 'login'"
+            @click="mode = 'login'; showReset = false"
             class="flex-1 py-1.5 rounded-xl text-xs font-bold transition-all text-center"
             :class="mode === 'login' ? 'shadow-sm' : 'opacity-60 hover:opacity-100'"
             :style="mode === 'login' ? { backgroundColor: 'var(--card, #ffffff)', color: 'var(--ink, #12233a)' } : { color: 'var(--ink-soft, #64748b)' }"
@@ -97,8 +97,103 @@
           </button>
         </div>
 
+        <!-- FORM: SET / RESET PIN -->
+        <form v-if="showReset" @submit.prevent="handleResetPin" class="space-y-3">
+          <div class="text-center mb-1">
+            <h2 class="text-sm font-bold" :style="{ color: 'var(--ink, #12233a)' }">Set or reset your sign-in PIN</h2>
+            <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              Confirm with your email and the PIN of a parent profile in your household.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
+            <input
+              v-model="resetForm.email"
+              type="email"
+              placeholder="parent@domain.com"
+              autocomplete="email"
+              required
+              class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Parent Profile PIN</label>
+            <input
+              v-model="resetForm.profilePin"
+              type="password"
+              inputmode="numeric"
+              pattern="\d{4,8}"
+              minlength="4"
+              maxlength="8"
+              placeholder="The PIN that opens parent controls"
+              autocomplete="current-password"
+              required
+              class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">New PIN</label>
+              <input
+                v-model="resetForm.newPin"
+                :type="showPin ? 'text' : 'password'"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="4–8 digits"
+                autocomplete="new-password"
+                required
+                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
+                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm</label>
+              <input
+                v-model="resetForm.confirmPin"
+                :type="showPin ? 'text' : 'password'"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="Repeat PIN"
+                autocomplete="new-password"
+                required
+                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
+                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+              />
+            </div>
+          </div>
+
+          <div v-if="resetError" class="p-2.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-600 text-xs font-semibold">
+            {{ resetError }}
+          </div>
+          <div v-if="resetSuccess" class="p-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 text-xs font-semibold">
+            {{ resetSuccess }}
+          </div>
+
+          <button
+            type="submit"
+            :disabled="isResetting"
+            class="w-full py-2.5 rounded-2xl text-xs font-bold text-white shadow-lg transition flex items-center justify-center space-x-2 disabled:opacity-50"
+            :style="{ backgroundColor: 'var(--teal, #1d8f76)' }"
+          >
+            <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
+            <span v-else>Save new PIN</span>
+          </button>
+          <button type="button" class="w-full py-1 text-[11px] font-semibold opacity-70 hover:opacity-100" @click="showReset = false">
+            Back to sign in
+          </button>
+        </form>
+
         <!-- FORM: REGISTER -->
-        <form v-if="mode === 'register'" @submit.prevent="handleRegister" class="space-y-3">
+        <form v-else-if="mode === 'register'" @submit.prevent="handleRegister" class="space-y-3">
           <div>
             <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Your Name</label>
             <input
@@ -210,7 +305,10 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-[11px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
+              <button type="button" class="text-[10px] font-bold underline opacity-70 hover:opacity-100" @click="openReset">Forgot PIN?</button>
+            </div>
             <div class="relative">
               <input
                 ref="pinInput"
@@ -267,6 +365,7 @@ import { ref, onMounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Loader2, Eye, EyeOff } from 'lucide-vue-next';
 import { useAuthStore } from '../stores/authStore';
+import { api } from '../services/api';
 
 const route = useRoute();
 const router = useRouter();
@@ -283,6 +382,42 @@ const selectedSaved = ref(null);
 
 const regForm = ref({ name: '', email: '', pin: '', confirmPin: '' });
 const loginForm = ref({ identifier: '', pin: '' });
+
+const showReset = ref(false);
+const resetForm = ref({ email: '', profilePin: '', newPin: '', confirmPin: '' });
+const resetError = ref('');
+const resetSuccess = ref('');
+const isResetting = ref(false);
+
+function openReset() {
+  showReset.value = true;
+  resetError.value = '';
+  resetSuccess.value = '';
+  resetForm.value = { email: loginForm.value.identifier || '', profilePin: '', newPin: '', confirmPin: '' };
+}
+
+async function handleResetPin() {
+  resetError.value = '';
+  resetSuccess.value = '';
+  const pin = String(resetForm.value.newPin || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) { resetError.value = 'New PIN must be 4 to 8 digits.'; return; }
+  if (pin !== String(resetForm.value.confirmPin || '').trim()) { resetError.value = 'The two PINs do not match.'; return; }
+  isResetting.value = true;
+  try {
+    const res = await api.setPin({
+      email: resetForm.value.email,
+      profile_pin: resetForm.value.profilePin,
+      new_pin: pin
+    });
+    resetSuccess.value = res?.message || 'PIN saved.';
+    loginForm.value.identifier = resetForm.value.email;
+    setTimeout(() => { showReset.value = false; mode.value = 'login'; }, 1600);
+  } catch (e) {
+    resetError.value = e.message || 'Could not save the PIN.';
+  } finally {
+    isResetting.value = false;
+  }
+}
 
 function loadSavedAccounts() {
   savedAccounts.value = authStore.getSavedAccounts();

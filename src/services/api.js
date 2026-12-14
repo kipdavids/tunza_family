@@ -111,6 +111,10 @@ export const api = {
   }),
   getSession: () => apiRequest('/auth/session'),
   logout: () => apiRequest('/auth/logout', { method: 'POST' }),
+  setPin: (data) => apiRequest('/auth/set-pin', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
   // Profiles
   getProfiles: (accountId) => apiRequest(accountId ? `/profiles?account_id=${accountId}` : '/profiles'),
