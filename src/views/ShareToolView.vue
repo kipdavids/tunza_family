@@ -274,7 +274,7 @@ function copyLink() {
   navigator.clipboard.writeText(createdLink.value.url).then(() => {
     copied.value = true;
     setTimeout(() => { copied.value = false; }, 3000);
-  });
+  }).catch(() => {});
 }
 
 function shareWhatsApp() {

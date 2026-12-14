@@ -46,8 +46,9 @@
       <div class="p-6 overflow-y-auto space-y-4">
         <!-- Pool Name -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Pool Name</label>
+          <label for="pool-name" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Pool Name</label>
           <input
+            id="pool-name"
             v-model="form.name"
             type="text"
             required
@@ -63,8 +64,9 @@
 
         <!-- Description -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Description (Optional)</label>
+          <label for="pool-description" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Description (Optional)</label>
           <textarea
+            id="pool-description"
             v-model="form.description"
             rows="2"
             class="w-full rounded-xl px-3.5 py-2 text-xs outline-none border transition"
@@ -101,7 +103,7 @@
 
         <!-- Assigned Family Profiles -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Assigned Viewers</label>
+          <span class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Assigned Viewers</span>
           <p class="text-[11px] mb-2" :style="{ color: 'var(--ink-soft, #64748b)' }">Profiles selected here will see this pool in their library</p>
           <div
             class="space-y-2 p-3 rounded-2xl border max-h-48 overflow-y-auto"

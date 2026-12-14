@@ -206,7 +206,7 @@ function copyShareLink() {
   navigator.clipboard.writeText(window.location.href).then(() => {
     shareCopied.value = true;
     setTimeout(() => { shareCopied.value = false; }, 3000);
-  });
+  }).catch(() => {});
 }
 
 onMounted(() => {
@@ -218,7 +218,7 @@ onMounted(() => {
     }
   } catch (e) {}
 
-  fetchSharedVideo();
+  void fetchSharedVideo();
 });
 
 onUnmounted(() => {

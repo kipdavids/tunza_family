@@ -5,6 +5,7 @@ import App from './App.vue';
 import { installCommandFallback, prefersReducedMotion, startViewTransition } from './services/mwg';
 import { api, session } from './services/api';
 import { useAuthStore } from './stores/authStore';
+import '@tabler/icons-webfont/dist/tabler-icons.min.css';
 import './styles/main.css';
 
 const app = createApp(App);

@@ -20,11 +20,12 @@
 
     <div v-if="showSearch" class="search-sheet">
       <input
+        id="kid-search"
         v-model="searchQuery"
         type="search"
         :placeholder="'Search ' + (activeProfile?.name || '') + ' videos...'"
+        aria-label="Search videos"
         class="search-input"
-        autofocus
       />
       <button v-if="searchQuery" @click="searchQuery = ''" class="search-clear" aria-label="Clear search">✕</button>
     </div>

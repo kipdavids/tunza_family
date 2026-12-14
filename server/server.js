@@ -61,9 +61,27 @@ app.use((req, res, next) => {
 const credentialLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40 });
 
 
+// CORS allowlist. Never '*': same-origin requests have no Origin, the extension
+// uses chrome-extension://, and production origins can be listed explicitly.
+const configuredOrigins = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (configuredOrigins.includes(origin)) return true;
+  if (configuredOrigins.length > 0) return false;
+  // Development default: localhost and browser-extension origins only.
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+    || /^(chrome|moz|safari-web)-extension:\/\//i.test(origin);
+}
+
 // Enable CORS for frontend development & browser extension
 app.use(cors({
-  origin: '*',
+  origin(origin, callback) {
+    callback(null, isAllowedOrigin(origin));
+  },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key']
 }));
@@ -121,7 +139,6 @@ const healthHandler = (req, res) => {
   res.json({
     status: 'ok',
     service: 'Tunza Family Video Platform',
-    version: '1.0.0',
     timestamp: new Date().toISOString()
   });
 };

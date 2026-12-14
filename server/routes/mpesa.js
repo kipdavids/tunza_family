@@ -81,8 +81,8 @@ router.post('/stkpush', async (req, res) => {
       is_simulated: stkResult.is_simulated
     });
   } catch (err) {
-    console.error('Error initiating M-Pesa STK Push:', err.message);
-    res.status(500).json({ error: err.message });
+    console.error('Error initiating M-Pesa STK Push:', String(err.message || '').replace(/[\r\n]+/g, ' ').slice(0, 300));
+    res.status(500).json({ error: 'Could not start the M-Pesa payment. Please try again.' });
   }
 });
 

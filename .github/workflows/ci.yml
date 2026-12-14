@@ -17,10 +17,10 @@ jobs:
           cache: npm
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Install API dependencies
-        run: npm ci --prefix server
+        run: npm ci --ignore-scripts --prefix server
 
       - name: Audit frontend dependencies
         run: npm audit --audit-level=high

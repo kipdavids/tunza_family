@@ -53,7 +53,7 @@ function facebookEmbedUrl(url, id) {
 function decodeEntities(value) {
   return String(value || '')
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-      try { return String.fromCodePoint(parseInt(hex, 16)); } catch (_) { return ''; }
+      try { return String.fromCodePoint(Number.parseInt(hex, 16)); } catch (_) { return ''; }
     })
     .replace(/&#(\d+);/g, (_, dec) => {
       try { return String.fromCodePoint(Number(dec)); } catch (_) { return ''; }
@@ -67,17 +67,16 @@ function decodeEntities(value) {
 }
 
 function metaContent(html, property) {
-  const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const forward = new RegExp(
-    '<meta[^>]+property=["\']' + escaped + '["\'][^>]+content=["\']([^"\']*)["\']',
-    'i'
-  );
-  const reversed = new RegExp(
-    '<meta[^>]+content=["\']([^"\']*)["\'][^>]+property=["\']' + escaped + '["\']',
-    'i'
-  );
-  const match = html.match(forward) || html.match(reversed);
-  return match ? decodeEntities(match[1]) : '';
+  const wanted = String(property || '').toLowerCase();
+  const tags = String(html || '').match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const prop = tag.match(/\bproperty\s*=\s*["']([^"']+)["']/i);
+    const content = tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i);
+    if (prop && content && prop[1].toLowerCase() === wanted) {
+      return decodeEntities(content[1]);
+    }
+  }
+  return '';
 }
 
 function cleanTitle(value) {
@@ -106,7 +105,7 @@ function deriveAuthor(ogTitle) {
  * Never throws: callers can always fall back to a placeholder.
  */
 async function fetchFacebookMetadata(url, id = '') {
-  const videoId = id || extractFacebookId(url);
+  const videoId = String(id || extractFacebookId(url) || '').trim();
   const fallback = {
     platform: 'facebook',
     platform_video_id: videoId,
@@ -116,7 +115,8 @@ async function fetchFacebookMetadata(url, id = '') {
     author: 'Facebook',
     source_url: url
   };
-  if (!videoId) return fallback;
+  // The id is interpolated into a URL: accept digits only (no path traversal).
+  if (!/^\d+$/.test(videoId)) return fallback;
 
   try {
     const target = canonicalFacebookUrl(url, videoId);
@@ -125,9 +125,16 @@ async function fetchFacebookMetadata(url, id = '') {
         'user-agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
         'accept-language': 'en-US,en;q=0.9'
       },
+      redirect: 'follow',
       signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) return fallback;
+    // Refuse a redirect that left Facebook's own hosts.
+    try {
+      if (!FACEBOOK_HOST.test(new URL(response.url).hostname)) return fallback;
+    } catch (_) {
+      return fallback;
+    }
 
     const html = await response.text();
     const ogTitle = metaContent(html, 'og:title');

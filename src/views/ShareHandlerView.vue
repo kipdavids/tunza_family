@@ -237,7 +237,7 @@ onMounted(async () => {
 
   if (candidateUrl) {
     rawUrl.value = candidateUrl;
-    resolvePreview(candidateUrl, typeof qTitle === 'string' && !/^https?:\/\//i.test(qTitle) ? qTitle : '');
+    void resolvePreview(candidateUrl, typeof qTitle === 'string' && !/^https?:\/\//i.test(qTitle) ? qTitle : '');
   }
 });
 

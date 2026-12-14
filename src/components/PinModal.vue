@@ -224,7 +224,7 @@ const submitPin = () => {
 const handleKeyDown = (e) => {
   if (props.loading) return;
   if (e.key >= '0' && e.key <= '9') {
-    addDigit(parseInt(e.key, 10));
+    addDigit(Number.parseInt(e.key, 10));
   } else if (e.key === 'Backspace') {
     removeDigit();
   } else if (e.key === 'Escape') {

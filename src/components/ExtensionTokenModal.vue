@@ -63,8 +63,10 @@
 
         <div class="flex items-center space-x-2">
           <input
+            id="extension-token"
             type="text"
             readonly
+            aria-label="API token"
             :value="currentToken"
             class="flex-1 rounded-xl px-3.5 py-2.5 text-xs font-mono tracking-wider outline-none border"
             :style="{
@@ -220,7 +222,7 @@ const generateNewToken = async () => {
 
 const copyToken = () => {
   if (!currentToken.value) return;
-  navigator.clipboard.writeText(currentToken.value);
+  navigator.clipboard.writeText(currentToken.value).catch(() => {});
   copied.value = true;
   setTimeout(() => {
     copied.value = false;
@@ -228,6 +230,6 @@ const copyToken = () => {
 };
 
 onMounted(() => {
-  loadToken();
+  void loadToken();
 });
 </script>

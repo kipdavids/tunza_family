@@ -53,11 +53,11 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'Account already exists. Please sign in.' });
     }
 
-    const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const accountId = 'acc_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
     const householdName = name + "'s Household";
     const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let householdCode = '';
-    for (let i = 0; i < 6; i++) householdCode += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+    for (let i = 0; i < 6; i++) householdCode += ALPHABET[crypto.randomInt(ALPHABET.length)];
 
     await db.execute({
       sql: 'INSERT INTO accounts (id, name, household_name, household_code) VALUES (?, ?, ?, ?)',
@@ -69,7 +69,7 @@ router.post('/register', async (req, res) => {
       passwordHash = await bcrypt.hash(password, 12);
     }
 
-    const userId = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const userId = 'usr_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
 
     await db.execute({
       sql: 'INSERT INTO users (id, account_id, name, email, phone, password_hash, provider, plan_id, is_admin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -78,7 +78,7 @@ router.post('/register', async (req, res) => {
 
     // Every new parent gets their own adult profile in their own household
     // (no shared defaults). They can set a PIN later from the curator.
-    const ownerProfileId = 'prof_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const ownerProfileId = 'prof_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
     await db.execute({
       sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash)
             VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all', ?)`,

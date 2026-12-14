@@ -1936,7 +1936,7 @@ async function loadKidLockSetting() {
 }
 
 async function saveKidLockSetting() {
-  const secs = parseInt(kidLockSetting.value, 10);
+  const secs = Number.parseInt(kidLockSetting.value, 10);
   if (!Number.isFinite(secs) || secs < 0 || secs > 600) {
     showToast({ title: 'Invalid lock time', body: 'Enter a whole number of seconds between 0 and 600 (0 = off).', tone: 'error' });
     return;

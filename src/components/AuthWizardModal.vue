@@ -652,7 +652,7 @@ async function triggerStkPush() {
 }
 
 function simulatePinSuccess() {
-  mpesaReceipt.value = 'TZ' + Math.floor(100000 + Math.random() * 900000);
+  mpesaReceipt.value = 'TZ' + (100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   authStore.upgradePlan(selectedPlan.value, mpesaReceipt.value);
   mpesaStatus.value = 'success';
 }

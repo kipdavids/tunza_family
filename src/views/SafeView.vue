@@ -614,7 +614,7 @@ function copyShareLink() {
   navigator.clipboard.writeText(shareUrl).then(() => {
     shareCopied.value = true;
     setTimeout(() => { shareCopied.value = false; }, 3000);
-  });
+  }).catch(() => {});
 }
 
 function getScoreClass(score) {

@@ -46,7 +46,7 @@
       <div class="p-6 overflow-y-auto space-y-4">
         <!-- Avatar & Name in row -->
         <div class="space-y-2">
-          <label class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">Choose Avatar</label>
+          <span class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">Choose Avatar</span>
           <div class="flex items-center space-x-3 mb-2">
             <div
               class="w-14 h-14 rounded-2xl border-2 flex items-center justify-center text-3xl shadow-sm shrink-0"
@@ -58,8 +58,9 @@
               {{ form.avatar }}
             </div>
             <div class="flex-1">
-              <label class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile Name</label>
+              <label for="profile-name" class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile Name</label>
               <input
+                id="profile-name"
                 v-model="form.name"
                 type="text"
                 required
@@ -103,7 +104,7 @@
 
         <!-- Profile type: kid vs parent -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile type</label>
+          <span class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Profile type</span>
           <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="Profile type">
             <button
               type="button"
@@ -130,10 +131,11 @@
 
         <!-- Parent PIN (adults only) -->
         <div v-if="form.type === 'adult'">
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <label for="parent-pin" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
             {{ isEditing ? 'New PIN (optional)' : 'Parent PIN' }}
           </label>
           <input
+            id="parent-pin"
             v-model="form.pin"
             type="password"
             inputmode="numeric"
@@ -151,8 +153,9 @@
 
         <!-- Age Band (Only for Child profiles) -->
         <div v-if="form.type === 'child'">
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Age Bracket</label>
+          <label for="age-bracket" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Age Bracket</label>
           <select
+            id="age-bracket"
             v-model="form.age_band"
             class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border transition"
             :style="{
@@ -181,8 +184,8 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Interests and tags</label>
-          <input v-model="form.tags" type="text" class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" placeholder="science, animals, bedtime" />
+          <label for="profile-tags" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Interests and tags</label>
+          <input id="profile-tags" v-model="form.tags" type="text" class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" placeholder="science, animals, bedtime" />
           <div v-if="availableTags.length" class="flex flex-wrap gap-1.5 mt-2">
             <button v-for="tag in availableTags" :key="tag.slug || tag.id" type="button" @click="toggleProfileTag(tag.slug || tag.name)" class="px-2 py-1 rounded-full border text-[10px] font-semibold transition" :style="{ borderColor: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--teal, #1d8f76)' : 'var(--line, #cbd5e1)', backgroundColor: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--card, #fff)', color: selectedProfileTags.includes(normalizeTag(tag.slug || tag.name)) ? 'var(--teal, #1d8f76)' : 'var(--ink-soft, #64748b)' }">{{ tag.icon || '🏷️' }} {{ tag.name }}</button>
           </div>
@@ -195,10 +198,11 @@
 
         <!-- Notes -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <label for="profile-notes" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
             {{ form.type === 'child' ? 'Note for this child (optional)' : 'Profile note (optional)' }}
           </label>
           <textarea
+            id="profile-notes"
             v-model="form.notes"
             rows="2"
             class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border transition resize-y"

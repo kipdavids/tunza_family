@@ -80,10 +80,11 @@
 
       <!-- Cancellation Survey -->
       <div class="space-y-3 pt-1">
-        <label class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
+        <label for="cancel-reason" class="block text-xs font-bold" :style="{ color: 'var(--ink-soft, #64748b)' }">
           If you still wish to cancel, what is your primary reason?
         </label>
         <select
+          id="cancel-reason"
           v-model="selectedReason"
           class="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none transition"
           :style="{
@@ -101,7 +102,9 @@
         </select>
 
         <textarea
+          id="cancel-feedback"
           v-model="feedbackText"
+          aria-label="Feedback"
           placeholder="Any suggestions or feedback for the Tunza team? (Optional)"
           rows="2"
           class="w-full px-3.5 py-2 rounded-xl border text-xs outline-none transition resize-none"

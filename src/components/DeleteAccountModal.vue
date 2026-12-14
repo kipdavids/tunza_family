@@ -31,10 +31,11 @@
       <!-- Confirmation Inputs -->
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <label for="delete-confirmation" class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
             Type <span class="font-mono text-rose-600 font-bold">DELETE</span> to confirm:
           </label>
           <input
+            id="delete-confirmation"
             v-model="confirmationText"
             type="text"
             placeholder="DELETE"
@@ -48,10 +49,11 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <label for="delete-parent-pin" class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
             Enter 4-digit Parent PIN:
           </label>
           <input
+            id="delete-parent-pin"
             v-model="parentPin"
             type="password"
             maxlength="4"

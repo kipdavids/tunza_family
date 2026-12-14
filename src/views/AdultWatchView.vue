@@ -119,8 +119,8 @@
           v-model="searchQuery"
           type="search"
           placeholder="Search your videos..."
+          aria-label="Search videos"
           class="adult-search-input"
-          autofocus
         />
         <button v-if="searchQuery" type="button" class="adult-search-clear" @click="searchQuery = ''" aria-label="Clear search">✕</button>
       </div>
@@ -272,7 +272,7 @@ const categories = computed(() => {
       if (t) set.add(t);
     }
   }
-  return ['all', ...Array.from(set).sort()];
+  return ['all', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
 });
 
 const filteredVideos = computed(() => {

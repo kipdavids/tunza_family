@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const { db } = require('../db');
 const {
   isFacebookUrl,
@@ -297,7 +298,7 @@ router.post('/', async (req, res) => {
       ? (targetProfileType === 'adult' ? 'adult' : 'kid')
       : (['kid', 'adult', 'all'].includes(requestedAudience) ? requestedAudience : 'all');
 
-    const videoId = 'vid_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+    const videoId = 'vid_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
     const tagsJson = JSON.stringify(category_tags);
 
     await db.execute({

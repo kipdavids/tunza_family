@@ -3,6 +3,7 @@
  * Supports both Sandbox (for developer testing) and Production (when approved).
  */
 const path = require('path');
+const crypto = require('crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const MPESA_ENV = process.env.MPESA_ENV || 'sandbox';
@@ -81,7 +82,7 @@ async function getAccessToken() {
     const data = await response.json();
     return data.access_token;
   } catch (err) {
-    console.error('M-Pesa getAccessToken error:', err.message);
+    console.error('M-Pesa getAccessToken error:', String(err.message || '').replace(/[\r\n]+/g, ' ').slice(0, 300));
     throw err;
   }
 }
@@ -107,7 +108,7 @@ async function initiateStkPush({ phoneNumber, amount, accountReference = 'TUNZA'
     isSimulated = true;
     const checkoutReqId = 'ws_CO_SIM_' + Date.now();
     return {
-      MerchantRequestID: 'MR_SIM_' + Math.floor(Math.random() * 100000),
+      MerchantRequestID: 'MR_SIM_' + crypto.randomInt(100000),
       CheckoutRequestID: checkoutReqId,
       ResponseCode: '0',
       ResponseDescription: 'Success. Request accepted for processing (Simulated Sandbox).',

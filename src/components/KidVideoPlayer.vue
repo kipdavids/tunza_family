@@ -249,10 +249,20 @@ function toggleMute() {
   applyVolume();
 }
 
-function close() { leaveFullscreen(); emit('close'); }
+function close() { void leaveFullscreen(); emit('close'); }
+
+function targetOrigin() {
+  // Never use '*': derive the origin from the actual embed, falling back to
+  // YouTube's origin for the IFrame API player (which has no iframe ref).
+  try {
+    const src = iframeRef.value?.src || embedSrc.value;
+    if (src) return new URL(src).origin;
+  } catch (_) {}
+  return 'https://www.youtube.com';
+}
 
 function sendRaw(payload) {
-  try { iframeRef.value?.contentWindow?.postMessage(payload, '*'); } catch (_) {}
+  try { iframeRef.value?.contentWindow?.postMessage(payload, targetOrigin()); } catch (_) {}
 }
 function sendPlayerCommand(func, args = []) {
   sendRaw(JSON.stringify({ event: 'command', func, args }));
@@ -500,7 +510,7 @@ onMounted(async () => {
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
-  exitNativeFullscreen();
+  void exitNativeFullscreen();
   cleanupYouTube();
   document.body.style.overflow = prevBodyOverflow;
 });

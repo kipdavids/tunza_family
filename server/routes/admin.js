@@ -292,7 +292,7 @@ router.post('/accounts/:id/override-subscription', async (req, res) => {
 
     const now = new Date();
     const periodEnd = new Date(now.getTime() + Number(extend_days) * 24 * 60 * 60 * 1000).toISOString();
-    const receipt = 'ADM-GRANT-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+    const receipt = 'ADM-GRANT-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 
     await db.execute({
       sql: `

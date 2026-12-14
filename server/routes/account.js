@@ -201,7 +201,7 @@ router.get('/kid-lock', async (req, res) => {
 router.put('/kid-lock', async (req, res) => {
   try {
     const accountId = getAccountId(req);
-    let seconds = parseInt(req.body?.seconds, 10);
+    let seconds = Number.parseInt(req.body?.seconds, 10);
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > 600) {
       return res.status(400).json({ error: 'seconds must be between 0 and 600 (0 = lock off)' });
     }
@@ -228,7 +228,7 @@ router.get('/household-code', async (req, res) => {
     let code = result.rows[0]?.household_code || '';
     if (!code) {
       const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      for (let i = 0; i < 6; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+      for (let i = 0; i < 6; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
       await db.execute({ sql: `UPDATE accounts SET household_code = ? WHERE id = ?`, args: [code, accountId] });
     }
     res.json({ household_code: code });

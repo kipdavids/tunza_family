@@ -31,4 +31,4 @@ const { db } = require('../server/db');
     console.error('Purge failed:', err.message);
     process.exit(1);
   }
-})();
+})().catch((err) => { console.error('Purge failed:', err.message); process.exit(1); });

@@ -46,11 +46,12 @@
       <div class="p-6 overflow-y-auto space-y-4">
         <!-- Icon / Emoji Selector -->
         <div>
-          <label class="block text-xs font-semibold mb-1.5" :style="{ color: 'var(--ink, #0f172a)' }">
+          <label for="category-icon" class="block text-xs font-semibold mb-1.5" :style="{ color: 'var(--ink, #0f172a)' }">
             Category Icon
           </label>
           <div class="flex items-center space-x-2">
             <input
+              id="category-icon"
               v-model="form.icon"
               type="text"
               maxlength="4"
@@ -83,10 +84,11 @@
 
         <!-- Name -->
         <div>
-          <label class="block text-xs font-semibold mb-1.5" :style="{ color: 'var(--ink, #0f172a)' }">
+          <label for="category-name" class="block text-xs font-semibold mb-1.5" :style="{ color: 'var(--ink, #0f172a)' }">
             Category Name *
           </label>
           <input
+            id="category-name"
             v-model="form.name"
             type="text"
             required
@@ -104,10 +106,11 @@
 
         <!-- Description -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <label for="category-description" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">
             Description (Optional)
           </label>
           <textarea
+            id="category-description"
             v-model="form.description"
             rows="2"
             class="w-full rounded-xl px-3.5 py-2 text-xs border outline-none transition"

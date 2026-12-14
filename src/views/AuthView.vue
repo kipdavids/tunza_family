@@ -107,8 +107,9 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
+            <label for="reset-email" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
             <input
+              id="reset-email"
               v-model="resetForm.email"
               type="email"
               placeholder="parent@domain.com"
@@ -120,8 +121,9 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Parent Profile PIN</label>
+            <label for="reset-profile-pin" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Parent Profile PIN</label>
             <input
+              id="reset-profile-pin"
               v-model="resetForm.profilePin"
               type="password"
               inputmode="numeric"
@@ -138,8 +140,9 @@
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">New password</label>
+              <label for="reset-new-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">New password</label>
               <input
+                id="reset-new-password"
                 v-model="resetForm.newPassword"
                 :type="showResetPasswords ? 'text' : 'password'"
                 minlength="8"
@@ -151,8 +154,9 @@
               />
             </div>
             <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm</label>
+              <label for="reset-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm</label>
               <input
+                id="reset-confirm-password"
                 v-model="resetForm.confirmPassword"
                 :type="showResetPasswords ? 'text' : 'password'"
                 minlength="8"
@@ -194,8 +198,9 @@
         <!-- FORM: REGISTER -->
         <form v-else-if="mode === 'register'" @submit.prevent="handleRegister" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Your Name</label>
+            <label for="reg-name" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Your Name</label>
             <input
+              id="reg-name"
               v-model="regForm.name"
               type="text"
               placeholder="e.g. Mama Liam, David"
@@ -206,8 +211,9 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
+            <label for="reg-email" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
             <input
+              id="reg-email"
               v-model="regForm.email"
               type="email"
               placeholder="parent@domain.com"
@@ -219,12 +225,12 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
-            <input v-model="regForm.password" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
+            <label for="reg-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
+            <input id="reg-password" v-model="regForm.password" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm password</label>
-            <input v-model="regForm.confirmPassword" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="Enter it again" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
+            <label for="reg-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm password</label>
+            <input id="reg-confirm-password" v-model="regForm.confirmPassword" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="Enter it again" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
           </div>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -255,8 +261,9 @@
         <!-- FORM: SIGN IN -->
         <form v-else @submit.prevent="handleLogin" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
+            <label for="login-email" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
             <input
+              id="login-email"
               v-model="loginForm.identifier"
               type="email"
               placeholder="parent@gmail.com"
@@ -269,10 +276,11 @@
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="block text-[11px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
+              <label for="login-password" class="block text-[11px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
             </div>
             <div class="relative">
               <input
+                id="login-password"
                 v-model="loginForm.password"
                 :type="showLoginPassword ? 'text' : 'password'"
                 minlength="1"

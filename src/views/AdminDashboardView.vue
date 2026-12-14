@@ -480,7 +480,7 @@ const overrideModal = ref({
 });
 
 onMounted(() => {
-  refreshData();
+  refreshData().catch(() => {});
 });
 
 async function refreshData() {

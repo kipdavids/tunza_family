@@ -32,9 +32,11 @@
             <p class="muted">Ask your parent for the 6-character household code from their Tunza dashboard.</p>
             <div class="hh-row">
               <input
+                id="household-code"
                 v-model="householdCode"
                 class="field"
                 placeholder="ABC123"
+                aria-label="Household code"
                 maxlength="8"
                 autocapitalize="characters"
                 autocomplete="off"
@@ -119,7 +121,7 @@
       <div class="modal">
         <div class="modal-title">{{ kidTarget?.name }}</div>
         <div class="modal-sub">Enter your password</div>
-        <input v-model="kidPassword" class="field" type="password" placeholder="Password" autocomplete="current-password" @keyup.enter="submitKidLogin" />
+        <input v-model="kidPassword" id="kid-password" class="field" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" @keyup.enter="submitKidLogin" />
         <div v-if="kidError" class="error">{{ kidError }}</div>
         <div class="modal-actions">
           <button class="action" @click="closeKidModal">Cancel</button>
@@ -324,8 +326,8 @@ async function loadRequests() {
   try { requests.value = await api.getLoginRequests(accountId); } catch (_) { requests.value = []; }
   finally { requestsLoading.value = false; }
 }
-function loadRequestsMaybe(){ if (parentAuthed.value) { loadRequests(); startReqPoll(); } }
-function startReqPoll(){ if (reqPoll) return; reqPoll = setInterval(() => { if (parentAuthed.value) loadRequests(); }, 5000); }
+function loadRequestsMaybe(){ if (parentAuthed.value) { void loadRequests(); startReqPoll(); } }
+function startReqPoll(){ if (reqPoll) return; reqPoll = setInterval(() => { if (parentAuthed.value) void loadRequests(); }, 5000); }
 function stopReqPoll(){ if(reqPoll){ clearInterval(reqPoll); reqPoll=null; } }
 
 function approveRequest(r) {
@@ -389,7 +391,7 @@ onMounted(async () => {
   if (localStorage.getItem('tunza_kids_parent_ok')) { /* keep parent authed state light */ }
   await tryAutoEnterKid();
 });
-watch(kidProfiles, (list) => { if (!loading.value && list.length) tryAutoEnterKid(); });
+watch(kidProfiles, (list) => { if (!loading.value && list.length) void tryAutoEnterKid(); });
 watch(() => route.name, syncManifest);
 onUnmounted(() => {
   stopAskPoll(); stopReqPoll();

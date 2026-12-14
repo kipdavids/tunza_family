@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const { db } = require('../db');
 
 function extractYouTubeId(url) {
@@ -13,7 +14,7 @@ function generateToken() {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
   let token = 'tz_';
   for (let i = 0; i < 6; i++) {
-    token += chars.charAt(Math.floor(Math.random() * chars.length));
+    token += chars.charAt(crypto.randomInt(chars.length));
   }
   return token;
 }
@@ -58,7 +59,7 @@ router.post('/create', async (req, res) => {
     } // 'permanent' leaves expiresAt as null
 
     const token = generateToken();
-    const id = 'sh_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const id = 'sh_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
 
     await db.execute({
       sql: `

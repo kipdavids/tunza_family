@@ -526,7 +526,7 @@ const pricingFaqs = [
 }
 .hero-headline-em {
   font-style: italic;
-  font-family: serif, 'Georgia', inherit;
+  font-family: Georgia, serif;
   background: linear-gradient(135deg, #ffffff 0%, #a8e6cf 50%, #f4a261 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;

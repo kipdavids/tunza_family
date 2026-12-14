@@ -1,8 +1,11 @@
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const projectRoot = path.join(__dirname, '..');
+const tarBin = process.platform === 'win32'
+  ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  : '/usr/bin/tar';
 
 function copyFolderSync(from, to, excludeDirs = []) {
   if (!fs.existsSync(to)) {
@@ -25,7 +28,7 @@ console.log('📦 Building Tunza deployment packages (cPanel / subpath)...');
 try {
   // 1. Build Vue 3 Frontend
   console.log('🏗️ 1/4 Compiling Vue 3 frontend...');
-  execSync('npm run build', { stdio: 'inherit', cwd: projectRoot });
+  execFileSync(process.execPath, [path.join(projectRoot, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], { stdio: 'inherit', cwd: projectRoot });
 
   const distPath = path.join(projectRoot, 'dist');
   const serverPublic = path.join(projectRoot, 'server', 'public');
@@ -44,7 +47,7 @@ try {
     try { fs.unlinkSync(staticZip); } catch (e) {}
   }
   const staticItems = fs.readdirSync(serverPublic);
-  execSync(`tar -a -cf "${staticZip}" -C "${serverPublic}" ${staticItems.map(item => `"${item}"`).join(' ')}`, { stdio: 'inherit' });
+  execFileSync(tarBin, ['-a', '-cf', staticZip, '-C', serverPublic, ...staticItems], { stdio: 'inherit' });
 
   // 3. Package tunza_backend.zip (for Node backend)
   console.log('⚙️ 3/4 Zipping Node backend package...');
@@ -59,7 +62,7 @@ try {
     try { fs.unlinkSync(backendZip); } catch (e) {}
   }
   const backendItems = fs.readdirSync(tempBackend);
-  execSync(`tar -a -cf "${backendZip}" -C "${tempBackend}" ${backendItems.map(item => `"${item}"`).join(' ')}`, { stdio: 'inherit' });
+  execFileSync(tarBin, ['-a', '-cf', backendZip, '-C', tempBackend, ...backendItems], { stdio: 'inherit' });
   fs.rmSync(tempBackend, { recursive: true, force: true, maxRetries: 3 });
 
   // 4. Combined all-in-one zip
@@ -74,7 +77,7 @@ try {
     try { fs.unlinkSync(allZip); } catch (e) {}
   }
   const allItems = fs.readdirSync(tempAll);
-  execSync(`tar -a -cf "${allZip}" -C "${tempAll}" ${allItems.map(item => `"${item}"`).join(' ')}`, { stdio: 'inherit' });
+  execFileSync(tarBin, ['-a', '-cf', allZip, '-C', tempAll, ...allItems], { stdio: 'inherit' });
   fs.rmSync(tempAll, { recursive: true, force: true, maxRetries: 3 });
 
   console.log('\n=======================================================');

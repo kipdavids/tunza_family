@@ -233,21 +233,21 @@ router.post('/', async (req, res) => {
     let pinRev = null;
     if (pin) {
       pinHash = await bcrypt.hash(String(pin), 10);
-      pinRev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      pinRev = Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
     }
     const normUsername = username ? String(username).trim().toLowerCase() : null;
     let passwordHash = null;
     let passwordRev = null;
     if (password) {
       passwordHash = await bcrypt.hash(String(password), 10);
-      passwordRev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      passwordRev = Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
     }
     if (normUsername) {
       const existingU = await db.execute({ sql: `SELECT id FROM profiles WHERE account_id = ? AND LOWER(username) = ? AND id != ?`, args: [targetAccountId, normUsername, id || ''] });
       if (existingU.rows.length > 0) return res.status(409).json({ error: 'That username is already taken. Choose another.' });
     }
 
-    const profileId = id || 'prof_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const profileId = id || 'prof_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
 
     // Check if profile already exists in database
     let profileExists = false;

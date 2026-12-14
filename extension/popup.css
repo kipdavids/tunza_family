@@ -89,7 +89,7 @@ body {
   height: 52px;
   background: #000;
   border-radius: 8px;
-  object-cover: cover;
+  object-fit: cover;
   flex-shrink: 0;
 }
 

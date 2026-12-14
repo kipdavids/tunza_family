@@ -739,7 +739,7 @@ const displayedVideos = computed(() => {
 
 // Format seconds into MM:SS
 function formatTime(seconds) {
-  if (!seconds || isNaN(seconds) || seconds < 0) return '0:00';
+  if (!seconds || Number.isNaN(seconds) || seconds < 0) return '0:00';
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s < 10 ? '0' : ''}${s}`;
@@ -795,7 +795,7 @@ function handleManualStart() {
       isPreloading.value = false;
     } catch (e) {}
   } else if (props.video?.platform === 'youtube') {
-    initYouTubePlayer();
+    void initYouTubePlayer();
   }
 }
 
@@ -1215,7 +1215,7 @@ const handleReplay = () => {
     startProgressTracker();
   } else {
     playerKey.value++;
-    initYouTubePlayer();
+    void initYouTubePlayer();
   }
 };
 
@@ -1382,7 +1382,7 @@ watch(() => props.video?.id, (newId, oldId) => {
   duration.value = 0;
   bufferedPercent.value = 0;
   if (props.video?.platform === 'youtube') {
-    initYouTubePlayer();
+    void initYouTubePlayer();
   } else {
     cleanupYouTubePlayer();
     isPreloading.value = false;

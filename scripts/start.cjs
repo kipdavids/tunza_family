@@ -38,17 +38,16 @@ console.log(`Press Ctrl+C to stop all servers.`);
 console.log('');
 
 // Spawn Backend Server (Express)
-const backend = spawn('node', ['server.js'], {
+const backend = spawn(process.execPath, ['server.js'], {
   cwd: path.join(__dirname, '..', 'server'),
-  stdio: 'inherit',
-  shell: true
+  stdio: 'inherit'
 });
 
-// Spawn Frontend Server (Vite)
-const frontend = spawn('npx', ['vite'], {
+// Spawn Frontend Server (Vite) directly, without relying on PATH.
+const viteBin = path.join(__dirname, '..', 'node_modules', 'vite', 'bin', 'vite.js');
+const frontend = spawn(process.execPath, [viteBin], {
   cwd: path.join(__dirname, '..'),
-  stdio: 'inherit',
-  shell: true
+  stdio: 'inherit'
 });
 
 // Handle termination of both processes

@@ -622,13 +622,13 @@ let debounceTimer = null;
 const onUrlInput = () => {
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
-    fetchUrlPreview();
+    void fetchUrlPreview();
   }, 400);
 };
 
 const onUrlPaste = () => {
   setTimeout(() => {
-    fetchUrlPreview();
+    void fetchUrlPreview();
   }, 100);
 };
 

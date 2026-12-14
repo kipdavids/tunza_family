@@ -1,4 +1,5 @@
 const { createClient } = require('@libsql/client');
+const crypto = require('crypto');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
@@ -428,7 +429,7 @@ async function initDb() {
     const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     for (const row of missing.rows) {
       let code = '';
-      for (let i = 0; i < 6; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+      for (let i = 0; i < 6; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
       await db.execute({ sql: `UPDATE accounts SET household_code = ? WHERE id = ?`, args: [code, row.id] });
     }
   } catch (e) {
@@ -609,192 +610,6 @@ async function initDb() {
       sql: `INSERT OR IGNORE INTO profile_pools (profile_id, pool_id) VALUES (?, ?)`,
       args: ['prof_child_default', 'pool_kids']
     });
-  }
-
-  // Seed default curated age-band starter videos only for a brand-new empty library.
-  const vidCount = await db.execute(`SELECT COUNT(*) as count FROM videos`);
-  if (false && Number(vidCount.rows[0].count) === 0) {
-    const starterVideos = [
-      // 0-4 Toddler / Sensory
-      {
-        id: 'vid_seed_toddler_1',
-        url: 'https://www.youtube.com/watch?v=yCjJyiqpAuU',
-        platform: 'youtube',
-        platform_id: 'yCjJyiqpAuU',
-        title: 'Twinkle Twinkle Little Star | Bedtime Songs for Toddlers',
-        thumbnail: 'https://img.youtube.com/vi/yCjJyiqpAuU/hqdefault.jpg',
-        duration: '3:45',
-        author: 'Super Simple Songs',
-        category_tags: JSON.stringify(['music', 'bedtime', 'sensory']),
-        age_band_min: '0-4',
-        age_band_max: '0-4',
-        pools: ['pool_general', 'pool_toddler']
-      },
-      {
-        id: 'vid_seed_toddler_2',
-        url: 'https://www.youtube.com/watch?v=m7tX9Q7qN-M',
-        platform: 'youtube',
-        platform_id: 'm7tX9Q7qN-M',
-        title: 'Learn Numbers and Counting with Akili | Swahili & English',
-        thumbnail: 'https://img.youtube.com/vi/m7tX9Q7qN-M/hqdefault.jpg',
-        duration: '4:20',
-        author: 'Akili and Me',
-        category_tags: JSON.stringify(['cartoons', 'learning', 'sensory']),
-        age_band_min: '0-4',
-        age_band_max: '0-4',
-        pools: ['pool_general', 'pool_toddler']
-      },
-      // 5-8 Early Readers / Explorers
-      {
-        id: 'vid_seed_kids_1',
-        url: 'https://www.youtube.com/watch?v=vVj50W9k_y8',
-        platform: 'youtube',
-        platform_id: 'vVj50W9k_y8',
-        title: 'Delicious Fractions & Shape Adventures',
-        thumbnail: 'https://img.youtube.com/vi/vVj50W9k_y8/hqdefault.jpg',
-        duration: '11:15',
-        author: 'Ubongo Kids',
-        category_tags: JSON.stringify(['stem', 'cartoons', 'math']),
-        age_band_min: '5-8',
-        age_band_max: '5-8',
-        pools: ['pool_general', 'pool_kids']
-      },
-      {
-        id: 'vid_seed_kids_2',
-        url: 'https://www.youtube.com/watch?v=vI4hC7B9z6k',
-        platform: 'youtube',
-        platform_id: 'vI4hC7B9z6k',
-        title: 'How Do Trees Clean the Air & Make Shade?',
-        thumbnail: 'https://img.youtube.com/vi/vI4hC7B9z6k/hqdefault.jpg',
-        duration: '5:10',
-        author: 'SciShow Kids',
-        category_tags: JSON.stringify(['stem', 'nature', 'science']),
-        age_band_min: '5-8',
-        age_band_max: '5-8',
-        pools: ['pool_general', 'pool_kids']
-      },
-      {
-        id: 'vid_seed_kids_3',
-        url: 'https://www.youtube.com/watch?v=xWbW4Dq7L0Y',
-        platform: 'youtube',
-        platform_id: 'xWbW4Dq7L0Y',
-        title: 'African Lion & Wildlife Safari Facts for Kids',
-        thumbnail: 'https://img.youtube.com/vi/xWbW4Dq7L0Y/hqdefault.jpg',
-        duration: '6:30',
-        author: 'National Geographic Kids',
-        category_tags: JSON.stringify(['nature', 'animals', 'documentary']),
-        age_band_min: '5-8',
-        age_band_max: '5-8',
-        pools: ['pool_general', 'pool_kids']
-      },
-      // 9-12 Tween Explorer
-      {
-        id: 'vid_seed_tween_1',
-        url: 'https://www.youtube.com/watch?v=My4RA5I0FKv',
-        platform: 'youtube',
-        platform_id: 'My4RA5I0FKv',
-        title: 'Liquid Sand Hot Tub - Fluidized Air Bed Science Build',
-        thumbnail: 'https://img.youtube.com/vi/My4RA5I0FKv/hqdefault.jpg',
-        duration: '10:45',
-        author: 'Mark Rober',
-        category_tags: JSON.stringify(['stem', 'science', 'engineering']),
-        age_band_min: '9-12',
-        age_band_max: '9-12',
-        pools: ['pool_general', 'pool_tweens']
-      },
-      {
-        id: 'vid_seed_tween_2',
-        url: 'https://www.youtube.com/watch?v=7pORhvaEIfo',
-        platform: 'youtube',
-        platform_id: '7pORhvaEIfo',
-        title: 'What If We Detonated All Nuclear Bombs at Once?',
-        thumbnail: 'https://img.youtube.com/vi/7pORhvaEIfo/hqdefault.jpg',
-        duration: '8:55',
-        author: 'Kurzgesagt – In a Nutshell',
-        category_tags: JSON.stringify(['science', 'space', 'documentary']),
-        age_band_min: '9-12',
-        age_band_max: '9-12',
-        pools: ['pool_general', 'pool_tweens']
-      },
-      {
-        id: 'vid_seed_tween_3',
-        url: 'https://www.youtube.com/watch?v=qKxRObLg4j8',
-        platform: 'youtube',
-        platform_id: 'qKxRObLg4j8',
-        title: 'Introduction to Scratch Coding & Game Building',
-        thumbnail: 'https://img.youtube.com/vi/qKxRObLg4j8/hqdefault.jpg',
-        duration: '14:20',
-        author: 'Scratch Garden',
-        category_tags: JSON.stringify(['coding', 'tech', 'stem']),
-        age_band_min: '9-12',
-        age_band_max: '9-12',
-        pools: ['pool_general', 'pool_tweens']
-      },
-      // 13+ Teen Academy
-      {
-        id: 'vid_seed_teen_1',
-        url: 'https://www.youtube.com/watch?v=bHIhgxav9LY',
-        platform: 'youtube',
-        platform_id: 'bHIhgxav9LY',
-        title: 'The Bizarre Physics of Electric Motors Explained',
-        thumbnail: 'https://img.youtube.com/vi/bHIhgxav9LY/hqdefault.jpg',
-        duration: '17:40',
-        author: 'Veritasium',
-        category_tags: JSON.stringify(['science', 'stem', 'physics']),
-        age_band_min: '13+',
-        age_band_max: '13+',
-        pools: ['pool_general', 'pool_teens']
-      },
-      {
-        id: 'vid_seed_teen_2',
-        url: 'https://www.youtube.com/watch?v=V4s6N3-9YgA',
-        platform: 'youtube',
-        platform_id: 'V4s6N3-9YgA',
-        title: 'How a Fighter Jet Engine Works in Slow Motion',
-        thumbnail: 'https://img.youtube.com/vi/V4s6N3-9YgA/hqdefault.jpg',
-        duration: '12:15',
-        author: 'Smarter Every Day',
-        category_tags: JSON.stringify(['stem', 'tech', 'engineering']),
-        age_band_min: '13+',
-        age_band_max: '13+',
-        pools: ['pool_general', 'pool_teens']
-      },
-      {
-        id: 'vid_seed_teen_3',
-        url: 'https://www.youtube.com/watch?v=Yocja_N5s1I',
-        platform: 'youtube',
-        platform_id: 'Yocja_N5s1I',
-        title: 'World History: The Agricultural Revolution & Human Civilizations',
-        thumbnail: 'https://img.youtube.com/vi/Yocja_N5s1I/hqdefault.jpg',
-        duration: '11:10',
-        author: 'CrashCourse',
-        category_tags: JSON.stringify(['history', 'documentary', 'education']),
-        age_band_min: '13+',
-        age_band_max: '13+',
-        pools: ['pool_general', 'pool_teens']
-      }
-    ];
-
-    for (const v of starterVideos) {
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO videos (
-          id, account_id, source_url, platform, platform_video_id, title,
-          thumbnail, duration, author, category_tags, age_band_min, age_band_max, added_by_profile_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          v.id, 'acc_household_1', v.url, v.platform, v.platform_id,
-          v.title, v.thumbnail, v.duration, v.author, v.category_tags,
-          v.age_band_min, v.age_band_max, 'prof_guardian_default'
-        ]
-      });
-
-      for (const pId of v.pools) {
-        await db.execute({
-          sql: `INSERT OR REPLACE INTO video_pools (video_id, pool_id) VALUES (?, ?)`,
-          args: [v.id, pId]
-        });
-      }
-    }
   }
 
   // Bootstrap only the explicitly configured root admin and owner profile roles.

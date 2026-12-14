@@ -70,10 +70,23 @@ function setStorage(key, val) {
   });
 }
 
+// Only ever send the API token to a plain http(s) origin.
+function normalizeServerUrl(value) {
+  const raw = String(value || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  } catch (e) {
+    return '';
+  }
+}
+
 async function loadPools() {
-  const serverUrl = (await getStorage('tunza_server_url', 'http://localhost:4100')).replace(/\/$/, '');
+  const serverUrl = normalizeServerUrl(await getStorage('tunza_server_url', 'http://localhost:4100'));
   const token = await getStorage('tunza_api_token', '');
-  if (!token) return;
+  if (!serverUrl || !token) return;
   try {
     const resp = await fetch(`${serverUrl}/api/pools`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -162,8 +175,15 @@ function inspectUrl(url, pageTitle) {
 
 // Save Settings
 btnSaveSettings.addEventListener('click', async () => {
-  const urlVal = serverUrlInput.value.trim().replace(/\/$/, '');
+  const urlVal = normalizeServerUrl(serverUrlInput.value);
   const tokenVal = apiTokenInput.value.trim();
+
+  if (!urlVal) {
+    settingsStatus.className = 'status-msg status-error';
+    settingsStatus.textContent = '❌ Enter a valid http(s) server URL.';
+    settingsStatus.style.display = 'block';
+    return;
+  }
 
   await setStorage('tunza_server_url', urlVal);
   await setStorage('tunza_api_token', tokenVal);
@@ -187,8 +207,17 @@ btnSend.addEventListener('click', async () => {
   btnSend.textContent = 'Sending to Tunza...';
   statusBox.style.display = 'none';
 
-  const serverUrl = (await getStorage('tunza_server_url', 'http://localhost:4100')).replace(/\/$/, '');
+  const serverUrl = normalizeServerUrl(await getStorage('tunza_server_url', 'http://localhost:4100'));
   const token = await getStorage('tunza_api_token', 'tunza_ext_dev_token_123');
+
+  if (!serverUrl) {
+    statusBox.className = 'status-msg status-error';
+    statusBox.textContent = 'Invalid server URL. Check the Settings tab.';
+    statusBox.style.display = 'block';
+    btnSend.disabled = false;
+    btnSend.textContent = 'Try Again';
+    return;
+  }
 
   const selectedTags = Array.from(document.querySelectorAll('.tag-chip.selected')).map(el => el.getAttribute('data-tag'));
   const targetPool = poolSelect.value;
@@ -233,4 +262,4 @@ btnSend.addEventListener('click', async () => {
   }
 });
 
-init();
+init().catch((e) => console.error('Popup init failed:', e));

@@ -456,7 +456,7 @@ function parseYouTubeData(ytData, fallbackName) {
         let isShort = false;
         if (durText) {
           const parts = durText.split(':');
-          if (parts.length === 2 && parseInt(parts[0]) === 0 && parseInt(parts[1]) <= 60) {
+          if (parts.length === 2 && Number.parseInt(parts[0]) === 0 && Number.parseInt(parts[1]) <= 60) {
             isShort = true;
           }
         }
