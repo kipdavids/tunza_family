@@ -46,7 +46,7 @@
               </label>
 
               <button type="submit" class="submit-btn">
-                <span>Sign In to Sanctuary</span>
+                <span>Sign in</span>
                 <span class="btn-shimmer" aria-hidden="true"></span>
               </button>
 
@@ -144,7 +144,7 @@
                         <div class="mock-title">Welcome Back</div>
                         <div class="mock-field"><span>Email</span><div class="typing">parent@family.com<span class="caret"></span></div></div>
                         <div class="mock-field"><span>Password</span><div class="typing">••••••••</div></div>
-                        <div class="mock-submit pulse">Sign In to Sanctuary</div>
+                        <div class="mock-submit pulse">Sign in</div>
                       </div>
                     </div>
                   </div>
@@ -293,7 +293,7 @@ let timer = null;
 let statusTimer = null;
 
 const parentSteps = [
-  { title: 'Sign in', caption: 'Parent opens Tunza', detail: 'Parent signs into the Tunza sanctuary to access curator tools.' },
+  { title: 'Sign in', caption: 'Parent opens Tunza', detail: 'Parent signs into Tunza to access curator tools.' },
   { title: 'Add video', caption: 'Paste URL in curator', detail: 'Parent adds a YouTube/Vimeo link in the quick-add bar and sees it in the library.' },
   { title: 'Approve for child', caption: 'Assign to profile/pool', detail: 'Parent assigns the video to a child profile or pool so only approved kids can see it.' },
   { title: 'Ready for kids', caption: 'Curated and safe', detail: 'The video is now curated. No open feed, no surprise recommendations.' },

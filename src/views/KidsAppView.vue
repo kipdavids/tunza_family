@@ -109,7 +109,10 @@
         </div>
       </div>
 
-      <p class="foot">Parents control what kids watch.</p>
+      <p class="foot">
+        Parents control what kids watch.
+        <router-link to="/about" class="foot-link">About Tunza</router-link>
+      </p>
     </div>
 
     <!-- Kid password modal -->
@@ -281,7 +284,7 @@ async function pollAsk() {
   } catch (_) {}
 }
 
-function goParentAccount() { router.push('/auth'); }
+function goParentAccount() { router.push('/auth?mode=login'); }
 function goParentRegister() { router.push('/auth?mode=register'); }
 function openParentPin(p) {
   pinTarget.value = p; pinMode.value = 'parent-login'; pinError.value = ''; showPinModal.value = true;

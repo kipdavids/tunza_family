@@ -231,7 +231,7 @@
             :style="{ backgroundColor: 'var(--teal, #1d8f76)', boxShadow: '0 8px 20px var(--accent-soft, rgba(29,143,118,0.25))' }"
           >
             <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin" />
-            <span v-else>Sign In to Sanctuary</span>
+            <span v-else>Sign in</span>
           </button>
         </form>
       </div>
