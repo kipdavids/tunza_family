@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
+const { createSession, revokeSession, tokenFromRequest } = require('../lib/session');
 
 function normalizePhone(phone) {
   if (!phone) return '';
@@ -49,10 +50,13 @@ router.post('/register', async (req, res) => {
 
     const accountId = 'acc_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
     const householdName = name + "'s Household";
+    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let householdCode = '';
+    for (let i = 0; i < 6; i++) householdCode += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
 
     await db.execute({
-      sql: 'INSERT INTO accounts (id, name, household_name) VALUES (?, ?, ?)',
-      args: [accountId, name, householdName]
+      sql: 'INSERT INTO accounts (id, name, household_name, household_code) VALUES (?, ?, ?, ?)',
+      args: [accountId, name, householdName, householdCode]
     });
 
     let passwordHash = null;
@@ -67,16 +71,34 @@ router.post('/register', async (req, res) => {
       args: [userId, accountId, name, normEmail, normPhone || null, passwordHash, 'local', plan]
     });
 
+    // Every new parent gets their own adult profile in their own household
+    // (no shared defaults). They can set a PIN later from the curator.
+    const ownerProfileId = 'prof_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    await db.execute({
+      sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band)
+            VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all')`,
+      args: [ownerProfileId, accountId, name]
+    });
+
+    const session = await createSession({
+      account_id: accountId,
+      role: 'parent',
+      device_label: req.headers['user-agent']
+    });
+
     res.status(201).json({
       success: true,
       message: 'Account created successfully',
+      session_token: session.token,
+      session_expires_at: session.expires_at,
       user: {
         id: userId,
         account_id: accountId,
         name,
         phone: normPhone,
         email: normEmail,
-        plan
+        plan,
+        household_code: householdCode
       }
     });
   } catch (err) {
@@ -134,9 +156,17 @@ router.post('/login', async (req, res) => {
       args: [user.account_id]
     });
 
+    const session = await createSession({
+      account_id: user.account_id,
+      role: 'parent',
+      device_label: req.headers['user-agent']
+    });
+
     res.json({
       success: true,
       message: 'Logged in successfully',
+      session_token: session.token,
+      session_expires_at: session.expires_at,
       user: {
         id: user.id,
         account_id: user.account_id,
@@ -197,9 +227,17 @@ router.post('/google', async (req, res) => {
       args: [user.account_id]
     });
 
+    const session = await createSession({
+      account_id: user.account_id,
+      role: 'parent',
+      device_label: req.headers['user-agent']
+    });
+
     res.json({
       success: true,
       message: 'Google login successful',
+      session_token: session.token,
+      session_expires_at: session.expires_at,
       user: {
         id: user.id,
         account_id: user.account_id,
@@ -212,6 +250,51 @@ router.post('/google', async (req, res) => {
     });
   } catch (err) {
     console.error('Error with Google auth:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/auth/session - who is signed in on this device?
+router.get('/session', async (req, res) => {
+  try {
+    if (!req.session) return res.status(401).json({ error: 'No active session' });
+
+    const accRes = await db.execute({
+      sql: 'SELECT id, name, household_name, household_code FROM accounts WHERE id = ?',
+      args: [req.session.account_id]
+    });
+    const account = accRes.rows[0] || { id: req.session.account_id };
+
+    let profile = null;
+    if (req.session.profile_id) {
+      const profRes = await db.execute({
+        sql: 'SELECT id, account_id, name, avatar, type, role, age_band, status FROM profiles WHERE id = ?',
+        args: [req.session.profile_id]
+      });
+      profile = profRes.rows[0] || null;
+    }
+
+    res.json({
+      success: true,
+      session: {
+        role: req.session.role,
+        expires_at: req.session.expires_at,
+        created_at: req.session.created_at
+      },
+      account,
+      profile
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/auth/logout - revoke this device's session
+router.post('/logout', async (req, res) => {
+  try {
+    await revokeSession(tokenFromRequest(req));
+    res.json({ success: true, message: 'Signed out of this device.' });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

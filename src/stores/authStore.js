@@ -1,5 +1,5 @@
 ﻿import { defineStore } from 'pinia';
-import { api } from '../services/api';
+import { api, session } from '../services/api';
 import { signInWithGoogle, logOut as fbLogOut } from '../services/firebase';
 
 export const useAuthStore = defineStore('auth', {
@@ -119,7 +119,7 @@ export const useAuthStore = defineStore('auth', {
         const gUser = await signInWithGoogle();
         let user = {
           id: gUser.uid,
-          account_id: 'acc_david',
+          account_id: this.user?.account_id || null,
           name: gUser.name,
           email: gUser.email,
           phone: this.user?.phone || '',
@@ -140,6 +140,7 @@ export const useAuthStore = defineStore('auth', {
           if (res.user) {
             user = { ...user, ...res.user };
             if (res.profiles) this.profiles = res.profiles;
+            if (res.session_token) session.save(res.session_token);
           }
         } catch (backendErr) {
           console.warn('Backend Google auth sync fallback:', backendErr.message);
@@ -169,6 +170,7 @@ export const useAuthStore = defineStore('auth', {
       const newUser = res?.user;
       if (!newUser) throw new Error(res?.error || 'Registration failed');
 
+      if (res.session_token) session.save(res.session_token);
       this.user = newUser;
       this.activePlan = targetPlan;
       localStorage.setItem('tunza_user', JSON.stringify(newUser));
@@ -183,6 +185,7 @@ export const useAuthStore = defineStore('auth', {
       const user = res?.user;
       if (!user) throw new Error(res?.error || 'Login failed');
 
+      if (res.session_token) session.save(res.session_token);
       this.user = user;
       if (Array.isArray(res?.profiles)) this.profiles = res.profiles;
       localStorage.setItem('tunza_user', JSON.stringify(user));
@@ -192,6 +195,9 @@ export const useAuthStore = defineStore('auth', {
 
     // User Logout
     logout() {
+      api.logout().catch(() => {});
+      session.clear();
+      this.clearKidSession();
       this.user = null;
       this.activeProfile = null;
       this.isCuratorUnlocked = false;
@@ -199,6 +205,43 @@ export const useAuthStore = defineStore('auth', {
       localStorage.removeItem('tunza_user');
       localStorage.removeItem('tunza_active_profile');
       sessionStorage.removeItem('tunza_curator_unlocked');
+    },
+
+    // Kid device session (persists across PWA launches for up to 180 days)
+    saveKidSession(profile, token, expiresAt) {
+      if (!profile?.id) return;
+      try {
+        localStorage.setItem('tunza_kid_session', JSON.stringify({
+          profile,
+          token: token || '',
+          expires_at: expiresAt || null,
+          saved_at: new Date().toISOString()
+        }));
+        // On a kid device the kid session is the active device session.
+        if (token) session.save(token);
+      } catch (e) {}
+    },
+
+    restoreKidSession() {
+      try {
+        const raw = localStorage.getItem('tunza_kid_session');
+        if (!raw) return null;
+        const saved = JSON.parse(raw);
+        if (!saved?.profile?.id) return null;
+        if (saved.expires_at && new Date(saved.expires_at) < new Date()) {
+          localStorage.removeItem('tunza_kid_session');
+          return null;
+        }
+        if (saved.token) session.save(saved.token);
+        this.selectProfile(saved.profile);
+        return saved.profile;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    clearKidSession() {
+      try { localStorage.removeItem('tunza_kid_session'); } catch (e) {}
     },
 
     // 7-Day Free Trial Starter
@@ -220,10 +263,11 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('tunza_trial_ends_at', trialEnds);
 
       try {
+        if (!this.user?.account_id) return;
         await fetch('/api/plans/start-trial', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ account_id: this.user?.id || 'acc_david', plan_id: planId })
+          body: JSON.stringify({ account_id: this.user.account_id, plan_id: planId })
         });
       } catch (e) {}
     },
@@ -270,10 +314,11 @@ export const useAuthStore = defineStore('auth', {
     },
 
     // Profiles Management
-    async fetchProfiles() {
+    async fetchProfiles(accountId) {
       this.loading = true;
       try {
-        this.profiles = await api.getProfiles();
+        const id = accountId || this.user?.account_id || this.activeProfile?.account_id || null;
+        this.profiles = await api.getProfiles(id);
         if (this.activeProfile) {
           const fresh = this.profiles.find(p => p.id === this.activeProfile.id);
           if (fresh) this.activeProfile = fresh;
@@ -287,8 +332,10 @@ export const useAuthStore = defineStore('auth', {
 
     async addProfile(profileData) {
       try {
+        const accountId = this.user?.account_id || this.activeProfile?.account_id;
+        if (!accountId) throw new Error('Sign in to a household before adding a profile.');
         const payload = {
-          account_id: this.user?.account_id || 'acc_david',
+          account_id: accountId,
           ...profileData
         };
         const created = await api.createProfile(payload);

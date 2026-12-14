@@ -2,11 +2,29 @@
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
+const { createSession } = require('../lib/session');
+
+// Account context comes from the session middleware, an explicit header/query,
+// or nothing. It is NEVER a hard-coded household: a stranger must not see
+// another family's profiles.
+function accountIdFrom(req) {
+  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || null;
+}
+
+async function accountIdFromHouseholdCode(code) {
+  if (!code) return null;
+  const res = await db.execute({
+    sql: 'SELECT id FROM accounts WHERE UPPER(household_code) = UPPER(?)',
+    args: [String(code).trim()]
+  });
+  return res.rows[0]?.id || null;
+}
 
 // GET /api/profiles - list household profiles (for profile-picker screen)
 router.get('/', async (req, res) => {
   try {
-    const accountId = req.query.account_id || req.headers['x-account-id'] || 'acc_david';
+    const accountId = accountIdFrom(req);
+    if (!accountId) return res.json([]);
 
     // Check account subscription status
     const subRes = await db.execute({
@@ -40,21 +58,6 @@ router.get('/', async (req, res) => {
     `;
 
     let result = await db.execute({ sql, args: [accountId] });
-
-    // If no profiles exist for this account, create a starter guardian only.
-    // Kids must be created by the parent.
-    if (result.rows.length === 0 && accountId) {
-      const accRes = await db.execute({ sql: `SELECT id FROM accounts WHERE id = ?`, args: [accountId] });
-      if (accRes.rows.length > 0) {
-        const defaultPinHash = await bcrypt.hash('1234', 10);
-        const suffix = Date.now();
-        await db.execute({
-          sql: `INSERT OR IGNORE INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [`prof_guardian_${suffix}`, accountId, 'Parent Guardian', '👨‍👧', 'adult', 'primary_owner', 'active', 'all', defaultPinHash]
-        });
-        result = await db.execute({ sql, args: [accountId] });
-      }
-    }
 
     const profiles = [];
     let childCount = 0;
@@ -148,7 +151,8 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Profile name is required' });
     }
 
-    const targetAccountId = account_id || req.headers['x-account-id'] || 'acc_david';
+    const targetAccountId = account_id || req.headers['x-account-id'] || req.session?.account_id;
+    if (!targetAccountId) return res.status(400).json({ error: 'Account context is required to create a profile' });
     const computedRole = role || (type === 'adult' ? 'secondary_guardian' : 'child');
 
     // Guarantee the account exists in accounts table before inserting profile
@@ -344,11 +348,37 @@ router.post('/:id/quick-approve', async (req, res) => {
 });
 
 
+// GET /api/profiles/kids - kid-safe profile list for one household.
+// Used on the entry screen: either the device already has a session/account
+// context, or the kid typed the household code. Only child profiles and only
+// non-sensitive fields are returned.
+router.get('/kids', async (req, res) => {
+  try {
+    let accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    if (!accountId) accountId = await accountIdFromHouseholdCode(req.query.household_code);
+    if (!accountId) return res.json([]);
+    const rows = await db.execute({
+      sql: `SELECT id, account_id, name, avatar, age_band, username,
+                   CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END as has_password
+            FROM profiles
+            WHERE account_id = ? AND type = 'child' AND COALESCE(status, 'active') != 'dormant_locked'
+            ORDER BY created_at ASC`,
+      args: [accountId]
+    });
+    res.json(rows.rows);
+  } catch (err) {
+    console.error('kid profile lookup error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/profiles/kid-login - kid signs in with username + password
 router.post('/kid-login', async (req, res) => {
   try {
-    const { username, password, account_id } = req.body;
-    const accountId = account_id || req.headers['x-account-id'] || 'acc_david';
+    const { username, password, account_id, household_code } = req.body;
+    let accountId = account_id || req.headers['x-account-id'] || req.session?.account_id || null;
+    if (!accountId && household_code) accountId = await accountIdFromHouseholdCode(household_code);
+    if (!accountId) return res.status(400).json({ error: 'Household code is required the first time you sign in on this device.' });
     if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
     const uname = String(username).trim().toLowerCase();
     const result = await db.execute({
@@ -361,7 +391,23 @@ router.post('/kid-login', async (req, res) => {
     if (!profile.password_hash) return res.status(401).json({ error: 'No password set for this profile. Ask your parent.' });
     const ok = await bcrypt.compare(String(password), profile.password_hash);
     if (!ok) return res.status(401).json({ error: 'Wrong username or password.' });
-    res.json({ success: true, profile: { id: profile.id, account_id: profile.account_id, name: profile.name, avatar: profile.avatar, type: profile.type, age_band: profile.age_band, password_rev: profile.password_rev } });
+
+    // Long-lived kid session: a kid device should not need a password every
+    // time the PWA is reopened. A parent can revoke it by changing the kid's
+    // password (password_rev) or deleting the profile.
+    const session = await createSession({
+      account_id: accountId,
+      profile_id: profile.id,
+      role: 'kid',
+      device_label: req.headers['user-agent']
+    });
+
+    res.json({
+      success: true,
+      session_token: session.token,
+      session_expires_at: session.expires_at,
+      profile: { id: profile.id, account_id: profile.account_id, name: profile.name, avatar: profile.avatar, type: profile.type, age_band: profile.age_band, password_rev: profile.password_rev }
+    });
   } catch (err) {
     console.error('kid-login error:', err);
     res.status(500).json({ error: err.message });
@@ -372,7 +418,9 @@ router.post('/kid-login', async (req, res) => {
 router.post('/:id/ask-parent', async (req, res) => {
   try {
     const { id } = req.params;
-    const accountId = req.body.account_id || req.headers['x-account-id'] || 'acc_david';
+    let accountId = req.body.account_id || req.headers['x-account-id'] || req.session?.account_id || null;
+    if (!accountId && req.body.household_code) accountId = await accountIdFromHouseholdCode(req.body.household_code);
+    if (!accountId) return res.status(400).json({ error: 'Household code is required.' });
     const prof = await db.execute({ sql: `SELECT id, account_id, name FROM profiles WHERE id = ? AND account_id = ?`, args: [id, accountId] });
     if (prof.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
     // reuse recent pending request if any
@@ -392,7 +440,8 @@ router.post('/:id/ask-parent', async (req, res) => {
 // GET /api/profiles/login-requests?account_id=...
 router.get('/login-requests/list', async (req, res) => {
   try {
-    const accountId = req.query.account_id || req.headers['x-account-id'] || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    if (!accountId) return res.json([]);
     const r = await db.execute({
       sql: `SELECT r.id, r.profile_id, r.status, r.created_at, p.name as profile_name, p.avatar, p.username, p.age_band
             FROM kid_login_requests r JOIN profiles p ON p.id = r.profile_id

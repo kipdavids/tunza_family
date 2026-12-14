@@ -44,6 +44,7 @@
 29. [Known quirks, stale artifacts and limitations](#29-known-quirks-stale-artifacts-and-limitations)
 30. [File-by-file inventory](#30-file-by-file-inventory)
 31. [Glossary](#31-glossary)
+32. [Prelaunch multi-household accounts and sessions](#32-prelaunch-multi-household-accounts-and-sessions)
 
 ---
 
@@ -715,7 +716,7 @@ SQLite via `@libsql/client`. Schema created idempotently in `server/db.js`; colu
 
 | Table | Columns | Purpose |
 |---|---|---|
-| `accounts` | id PK, name, household_name, billing_phone, billing_email, kra_pin, organization_name, status, theme_preference, kid_lock_seconds, deleted_at, created_at | Households |
+| `accounts` | id PK, name, household_name, household_code, billing_phone, billing_email, kra_pin, organization_name, status, theme_preference, kid_lock_seconds, deleted_at, created_at | Households |
 | `users` | id PK, account_id FK, name, email, phone, password_hash, provider, plan_id, is_admin, created_at | Parent logins |
 | `profiles` | id PK, account_id FK, name, avatar, type CHECK(adult/child), role, status, age_band, pin_hash, personal_playlist_id, preferences, notes, pin_rev, username, password_hash, password_rev, created_at | Family identities |
 | `pools` | id PK, account_id FK, name, description, is_shared, is_personal, owner_profile_id, created_at | Playlists |
@@ -732,6 +733,7 @@ SQLite via `@libsql/client`. Schema created idempotently in `server/db.js`; colu
 | `invoices` | id PK, account_id FK, invoice_number UNIQUE, mpesa_receipt, amount_kes, plan_id, period_start, period_end, status, created_at | Receipts |
 | `admin_audit_logs` | id PK, admin_user_id, target_account_id, action, details, created_at | Admin trail |
 | `kid_login_requests` | id PK, account_id, profile_id FK, status, created_at, resolved_at, resolved_by_profile_id | Kid unlock queue |
+| `sessions` | id PK, account_id FK, profile_id, role, token_hash UNIQUE, device_label, created_at, last_used_at, expires_at, revoked_at | Parent and kid device sessions (only the SHA-256 hash of the token is stored) |
 
 **Seeded by default** (`initDb`): two default accounts (`acc_household_1`, `acc_default`), 11 feature definitions, 4 plans, 5 age-band pools, a parent guardian (PIN `1234`) and a child (if no profiles exist), an admin user, and 11 system categories. Starter videos are intentionally disabled (`if (false && …)`).
 
@@ -747,9 +749,11 @@ All routes are mounted at both `/api` and `/tunza/api`. Identity is passed in he
 - `GET /api/health` → `{status:'ok', service, version, timestamp}`
 
 ### Auth
-- `POST /api/auth/register` `{name, phone?, email?, password, plan?}`
-- `POST /api/auth/login` `{identifier, password}`
-- `POST /api/auth/google` `{uid, name, email, avatar?, plan?}`
+- `POST /api/auth/register` `{name, phone?, email?, password, plan?}` → returns `session_token`, `user.household_code`, and creates the parent's own adult profile
+- `POST /api/auth/login` `{identifier, password}` → returns `session_token`
+- `POST /api/auth/google` `{uid, name, email, avatar?, plan?}` → returns `session_token`
+- `GET /api/auth/session` → current session, account and profile
+- `POST /api/auth/logout` → revokes this device's session
 
 ### API tokens
 - `GET /api/auth/tokens`
@@ -760,7 +764,8 @@ All routes are mounted at both `/api` and `/tunza/api`. Identity is passed in he
 - `GET /api/profiles?account_id=`
 - `POST /api/profiles` (create or update; includes pools)
 - `POST /api/profiles/verify-pin` `{profile_id, pin}`
-- `POST /api/profiles/kid-login` `{username, password, account_id?}`
+- `GET /api/profiles/kids?household_code=` → kid-safe child profile list for one household
+- `POST /api/profiles/kid-login` `{username, password, household_code?, account_id?}` → returns `session_token` and kid profile
 - `POST /api/profiles/:id/ask-parent` `{account_id?}`
 - `GET /api/profiles/login-requests/list?account_id=`
 - `GET /api/profiles/login-requests/:id`
@@ -900,7 +905,7 @@ These are observations about the current implementation, stated plainly.
 
 **Weaknesses / risks to be aware of**
 
-- **Header-trusted identity.** There is no session token or signed credential. Any client can send `x-account-id` / `x-profile-id` / `x-user-id` and act as that account/profile. CORS is `*`. `jsonwebtoken` is a dependency but is not used. This is demo-grade auth, not multi-tenant-safe.
+- **Header fallback identity.** Device sessions now exist and are authoritative, but when no valid session is presented the API still trusts `x-account-id` / `x-profile-id` / `x-user-id` headers (kept for the browser extension and legacy flows). CORS is `*`. `jsonwebtoken` is a dependency but is not used. Do not treat the header path as a security boundary.
 - **Admin gating** depends on a shared `ADMIN_SECRET` header or a database-flagged user id; the frontend's permissive "canAccessAdmin" heuristic is convenience only.
 - **Public payment endpoints.** `POST /api/mpesa/simulate-confirm` is unauthenticated (development helper). The Daraja callback is necessarily public and should be validated against Safaricom signatures in production.
 - **Tracked secrets and data.** `server/.env`, `server/tunza.db`, the root `tunza.db`, and prebuilt zip files are committed to git. Rotate any real credentials and remove these from version control.
@@ -1106,6 +1111,50 @@ Open `https://localhost:4322/` (the dev server uses a self-signed certificate vi
 - **STK Push** — Safaricom Lipa na M-Pesa prompt on the customer's phone.
 - **Daraja** — Safaricom's M-Pesa developer API.
 - **MWG** — Modern Web Guidance (Chrome's web-platform best-practice guides used in this codebase).
+
+## 32. Prelaunch multi-household accounts and sessions
+
+### The problem it fixes
+
+Before this change, every API route fell back to `acc_david` when no account was supplied, and the entry screen loaded profiles with no account context. Anyone opening the site saw the seeded David / Amani household. Parents who registered got their own `accounts` row, but the UI never used it on the entry screen.
+
+### Household isolation
+
+- No route has a hard-coded household fallback anymore. Account context comes from, in order: the device session, an explicit header/query/body, or nothing.
+- With no context, read endpoints return empty lists (`/api/profiles`, `/api/videos`, `/api/pools`) instead of another family's data.
+- Registering creates a new account **with its own adult profile** (primary owner, named after the parent) and a unique **household code** (6 characters, e.g. `MDYJ96`). No shared defaults are copied.
+- Kid usernames are only unique inside an account, so the household code is what identifies the family on a new kid device.
+
+### Device sessions
+
+| Property | Parent session | Kid session |
+|---|---|---|
+| Created by | `register`, `login`, `google` | `kid-login` |
+| Lifetime | 30 days | 180 days |
+| Stored on device | `tunza_session_token` (localStorage) | `tunza_session_token` + `tunza_kid_session` (localStorage) |
+| Server storage | `sessions.token_hash` (SHA-256), never the raw token | same |
+| Revoked by | Logout | Logout, parent logout, or deleting the profile |
+
+The Express middleware resolves the token before every route and makes the session's account/profile authoritative, overriding client-supplied headers. The frontend attaches the token automatically in `services/api.js`.
+
+### Login and "download" behavior
+
+- **Parent phone/tablet:** register or sign in once. `tunza_user` + `tunza_session_token` persist in localStorage, so the installed PWA reopens signed in. The curator still re-locks at app close (sessionStorage), so a PIN is required to re-enter parent controls.
+- **Kid device:** the parent creates the child profile (username + password), installs Tunza Kids on the kid device, and the kid signs in once with the household code + username + password. The kid session persists in localStorage, so the PWA opens straight into `/kid` for up to 180 days. A parent can end it by logging out on that device or changing/deleting the kid profile.
+- **Android/Chrome:** the installed PWA shares localStorage with the browser tab, so an existing session carries into the download.
+- **iOS:** the home-screen web app has separate storage from Safari. After installing, sign in once inside the installed app; it persists from then on. For a kid device this is a one-time step by the parent.
+- **Shared devices:** parent and kid sessions are separate keys. The kid session is only auto-restored when no parent is signed in.
+
+### Entry screen states
+
+1. **No context on the device** → kid sees a household-code field; parent sees "Sign in with account" / "Create a parent account".
+2. **Parent signed in** → the Kid / Parent choice with only that household's profiles.
+3. **Kid session saved** → the app goes directly to the kid feed.
+4. **Parent signed in on a kid device** → parent PIN controls still hide behind the avatar button.
+
+### Related files
+
+`server/lib/session.js`, `server/db.js` (sessions table, household_code), `server/server.js` (session middleware), `server/routes/auth.js`, `server/routes/profiles.js`, `src/services/api.js`, `src/stores/authStore.js`, `src/views/KidsAppView.vue`.
 
 ---
 

@@ -10,6 +10,22 @@ function getApiBase() {
   return '/api';
 }
 
+// The device session token is kept in localStorage (not sessionStorage) so an
+// installed PWA stays signed in across launches and downloads.
+const SESSION_KEY = 'tunza_session_token';
+
+export const session = {
+  token: () => {
+    try { return localStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
+  },
+  save: (token) => {
+    try { if (token) localStorage.setItem(SESSION_KEY, token); } catch (e) {}
+  },
+  clear: () => {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+};
+
 export async function apiRequest(endpoint, options = {}) {
   const base = getApiBase();
   const url = `${base}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
@@ -18,6 +34,10 @@ export async function apiRequest(endpoint, options = {}) {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
+
+  // A valid session is authoritative on the server: it decides the household.
+  const sessionToken = session.token();
+  if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
 
   // Attach active user context if stored
   const storedUser = localStorage.getItem('tunza_user');
@@ -40,6 +60,10 @@ export async function apiRequest(endpoint, options = {}) {
       const parsed = JSON.parse(activeProfile);
       if (parsed?.id) {
         headers['x-profile-id'] = parsed.id;
+      }
+      // A kid device has no tunza_user; its account comes from the profile.
+      if (parsed?.account_id && !headers['x-account-id']) {
+        headers['x-account-id'] = parsed.account_id;
       }
     } catch (e) {}
   }
@@ -75,6 +99,8 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(googleData)
   }),
+  getSession: () => apiRequest('/auth/session'),
+  logout: () => apiRequest('/auth/logout', { method: 'POST' }),
 
   // Profiles
   getProfiles: (accountId) => apiRequest(accountId ? `/profiles?account_id=${accountId}` : '/profiles'),
@@ -86,9 +112,10 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(data)
   }),
-  askParentHelp: (profileId, account_id) => apiRequest(`/profiles/${profileId}/ask-parent`, {
+  getKidProfilesByCode: (householdCode) => apiRequest(`/profiles/kids?household_code=${encodeURIComponent(householdCode || '')}`),
+  askParentHelp: (profileId, account_id, household_code) => apiRequest(`/profiles/${profileId}/ask-parent`, {
     method: 'POST',
-    body: JSON.stringify({ account_id })
+    body: JSON.stringify({ account_id, household_code })
   }),
   getLoginRequests: (accountId) => apiRequest(`/profiles/login-requests/list${accountId ? `?account_id=${encodeURIComponent(accountId)}` : ''}`),
   getLoginRequest: (id) => apiRequest(`/profiles/login-requests/${id}`),

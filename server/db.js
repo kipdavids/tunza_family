@@ -17,6 +17,7 @@ async function initDb() {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       household_name TEXT NOT NULL,
+      household_code TEXT,
       billing_phone TEXT,
       billing_email TEXT,
       kra_pin TEXT,
@@ -299,6 +300,7 @@ async function initDb() {
     `ALTER TABLE accounts ADD COLUMN theme_preference TEXT DEFAULT 'savannah'`,
     `ALTER TABLE accounts ADD COLUMN deleted_at DATETIME`,
     `ALTER TABLE accounts ADD COLUMN kid_lock_seconds INTEGER DEFAULT 3`,
+    `ALTER TABLE accounts ADD COLUMN household_code TEXT`,
     `ALTER TABLE users ADD COLUMN is_admin BOOLEAN DEFAULT 0`,
     `ALTER TABLE profiles ADD COLUMN role TEXT DEFAULT 'child'`,
     `ALTER TABLE profiles ADD COLUMN status TEXT DEFAULT 'active'`,
@@ -385,6 +387,23 @@ async function initDb() {
     }
   } catch (err) {
     console.error('[db] videos platform migration failed:', err.message);
+  }
+
+
+  // ── Household join codes ────────────────────────────────────────────────
+  // Every account gets a short code a kid types once on their device to sign
+  // in (usernames are only unique inside an account). Ambiguous characters
+  // (0/O, 1/I) are left out so the code is easy to read aloud.
+  try {
+    const missing = await db.execute(`SELECT id FROM accounts WHERE household_code IS NULL OR household_code = ''`);
+    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (const row of missing.rows) {
+      let code = '';
+      for (let i = 0; i < 6; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+      await db.execute({ sql: `UPDATE accounts SET household_code = ? WHERE id = ?`, args: [code, row.id] });
+    }
+  } catch (e) {
+    console.warn('[db] household code backfill skipped:', e.message);
   }
 
 
@@ -794,6 +813,25 @@ async function initDb() {
     console.warn('Category seed warning:', catErr.message);
   }
 
+
+  // Device sessions (parent and kid). The raw token is never stored, only its
+  // SHA-256 hash; the client keeps the token in localStorage so a PWA install
+  // stays signed in across launches.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      profile_id TEXT,
+      role TEXT NOT NULL DEFAULT 'parent',
+      token_hash TEXT UNIQUE NOT NULL,
+      device_label TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_used_at DATETIME,
+      expires_at DATETIME,
+      revoked_at DATETIME,
+      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    )
+  `);
 
   // Kid login help requests (kid asks parent to unlock)
   await db.execute(`

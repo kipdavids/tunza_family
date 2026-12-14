@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { db } = require('../db');
 
 function getAccountId(req) {
-  return req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
 }
 
 // PUT /api/account/billing-details - Update household billing information

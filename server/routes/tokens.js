@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { db } = require('../db');
 
 function getAccountId(req) {
-  return req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || 'acc_david';
+  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || req.body?.account_id || null;
 }
 
 // GET /api/auth/tokens - list active extension / API tokens

@@ -28,8 +28,11 @@ async function authenticateRequest(req) {
     }
   }
 
-  const profileId = req.headers['x-profile-id'] || req.body.profile_id || 'prof_david';
-  return { account_id: 'acc_david', profile_id: profileId };
+  const profileId = req.headers['x-profile-id'] || req.body.profile_id || null;
+  return {
+    account_id: req.session?.account_id || req.headers['x-account-id'] || null,
+    profile_id: profileId
+  };
 }
 
 // Helper to parse video ID
@@ -89,7 +92,8 @@ function parseVideoDetails(url) {
 router.get('/', async (req, res) => {
   try {
     const { pool_id, category, age_band, search } = req.query;
-    const accountId = req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    if (!accountId) return res.json([]);
 
     let query = `
       SELECT DISTINCT v.*
@@ -218,23 +222,15 @@ router.post('/', async (req, res) => {
 
     finalTitle = finalTitle || `${parsed.platform.toUpperCase()} Video (${parsed.id})`;
 
-    let accountId = req.headers['x-account-id'] || req.body.account_id || auth.account_id || 'acc_david';
+    let accountId = req.session?.account_id || req.headers['x-account-id'] || req.body.account_id || auth.account_id;
+    if (!accountId) return res.status(400).json({ error: 'Account context is required to add a video' });
     // Validate account exists
     const accCheck = await db.execute({
       sql: `SELECT id FROM accounts WHERE id = ?`,
       args: [accountId]
     });
     if (accCheck.rows.length === 0) {
-      const firstAcc = await db.execute(`SELECT id FROM accounts LIMIT 1`);
-      if (firstAcc.rows.length > 0) {
-        accountId = firstAcc.rows[0].id;
-      } else {
-        accountId = 'acc_david';
-        await db.execute({
-          sql: `INSERT OR IGNORE INTO accounts (id, name, household_name) VALUES (?, ?, ?)`,
-          args: [accountId, 'Tunza Household', 'My Family Sanctuary']
-        });
-      }
+      return res.status(400).json({ error: 'Unknown account for this device. Sign in again.' });
     }
 
     const videoId = 'vid_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
@@ -396,7 +392,8 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const accountId = req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id;
+    if (!accountId) return res.status(401).json({ error: 'Account context required' });
     const own = await db.execute({ sql: `SELECT id FROM videos WHERE id = ? AND account_id = ?`, args: [id, accountId] });
     if (own.rows.length === 0) return res.status(404).json({ error: 'Video not found' });
 

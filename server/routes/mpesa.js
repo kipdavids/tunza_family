@@ -20,7 +20,9 @@ router.get('/config', (req, res) => {
 // POST /api/mpesa/stkpush - Trigger Lipa Na M-Pesa STK Push
 router.post('/stkpush', async (req, res) => {
   try {
-    const { phone_number, plan_id = 'monthly', account_id = 'acc_david' } = req.body;
+    const { phone_number, plan_id = 'monthly' } = req.body;
+    const account_id = req.body.account_id || req.session?.account_id;
+    if (!account_id) return res.status(400).json({ error: 'Account context is required' });
 
     if (!phone_number) {
       return res.status(400).json({ error: 'Phone number is required (e.g. 0712345678 or 254712345678)' });

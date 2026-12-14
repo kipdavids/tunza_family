@@ -5,7 +5,8 @@ const { db } = require('../db');
 // GET /api/pools
 router.get('/', async (req, res) => {
   try {
-    const accountId = req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
+    if (!accountId) return res.json([]);
     const poolsRes = await db.execute({
       sql: `
         SELECT p.*, COUNT(vp.video_id) AS video_count
@@ -87,7 +88,8 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Pool name is required' });
     }
 
-    const accountId = req.headers['x-account-id'] || req.body.account_id || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.body.account_id;
+    if (!accountId) return res.status(400).json({ error: 'Account context is required to create a pool' });
     const poolId = 'pool_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
 
     await db.execute({

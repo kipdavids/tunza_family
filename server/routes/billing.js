@@ -4,7 +4,7 @@ const { db } = require('../db');
 
 // Helper to extract account ID from headers or query
 function getAccountId(req) {
-  return req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+  return req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
 }
 
 // GET /api/billing/subscription - Get active subscription, cycle dates, and grace period

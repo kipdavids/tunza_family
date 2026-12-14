@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { initDb } = require('./db');
+const { resolveSession, tokenFromRequest } = require('./lib/session');
 
 const videosRouter = require('./routes/videos');
 const poolsRouter = require('./routes/pools');
@@ -43,6 +44,26 @@ app.use((req, res, next) => {
     if (err) return next();
     next();
   });
+});
+
+// Resolve the device session (parent or kid) before any route runs. A valid
+// session is authoritative: its account/profile override client-supplied
+// headers, so a browser cannot reach another household by editing a header.
+app.use(async (req, res, next) => {
+  try {
+    const token = tokenFromRequest(req);
+    if (token) {
+      const session = await resolveSession(token);
+      if (session) {
+        req.session = session;
+        req.headers['x-account-id'] = session.account_id;
+        if (session.profile_id) req.headers['x-profile-id'] = session.profile_id;
+      }
+    }
+  } catch (_) {
+    // A session lookup failure must never take down public routes.
+  }
+  next();
 });
 
 // Healthcheck endpoints

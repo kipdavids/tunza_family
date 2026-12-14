@@ -16,7 +16,7 @@ function slugify(text) {
 // GET /api/categories - list all categories with video count
 router.get('/', async (req, res) => {
   try {
-    const accountId = req.headers['x-account-id'] || req.query.account_id || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.query.account_id || null;
 
     const catResult = await db.execute({
       sql: `
@@ -60,7 +60,8 @@ router.get('/', async (req, res) => {
 // POST /api/categories - create new category
 router.post('/', async (req, res) => {
   try {
-    const accountId = req.headers['x-account-id'] || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || req.body.account_id;
+    if (!accountId) return res.status(400).json({ error: 'Account context is required' });
     const { name, icon = 'ðŸ·ï¸', description = '', age_band = 'all' } = req.body;
 
     if (!name || !name.trim()) {
@@ -110,7 +111,7 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const accountId = req.headers['x-account-id'] || 'acc_david';
+    const accountId = req.session?.account_id || req.headers['x-account-id'] || null;
     const { name, icon, description, age_band } = req.body;
 
     const existing = await db.execute({

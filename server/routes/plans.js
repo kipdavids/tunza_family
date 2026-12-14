@@ -270,7 +270,9 @@ router.delete('/:id/features/:featureKey', async (req, res) => {
 // POST /api/plans/start-trial - Start a 7-day free trial for a paid plan
 router.post('/start-trial', async (req, res) => {
   try {
-    const { account_id = 'acc_david', plan_id = 'monthly' } = req.body;
+    const { plan_id = 'monthly' } = req.body;
+    const account_id = req.body.account_id || req.session?.account_id;
+    if (!account_id) return res.status(400).json({ error: 'Account context is required' });
 
     const trialDays = 7;
     const now = new Date();
