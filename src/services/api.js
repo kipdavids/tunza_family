@@ -15,21 +15,43 @@ function getApiBase() {
 // unchecks "remember this device", it goes to sessionStorage instead and ends
 // when the browser closes.
 const SESSION_KEY = 'tunza_session_token';
+// A parent unlock from a kid device is tab-scoped and short-lived. It is kept
+// apart from the long-lived kid session so the child can pick the device back
+// up without the parent being signed out.
+const ELEVATED_KEY = 'tunza_elevated_token';
 
 export const session = {
   token: () => {
-    try { return localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
+    try {
+      return sessionStorage.getItem(ELEVATED_KEY)
+        || localStorage.getItem(SESSION_KEY)
+        || sessionStorage.getItem(SESSION_KEY)
+        || '';
+    } catch (e) { return ''; }
   },
   save: (token, remember = true) => {
     try {
       if (!token) return;
+      sessionStorage.removeItem(ELEVATED_KEY);
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
       (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, token);
     } catch (e) {}
   },
+  elevate: (token) => {
+    try {
+      if (token) sessionStorage.setItem(ELEVATED_KEY, token);
+    } catch (e) {}
+  },
+  isElevated: () => {
+    try { return Boolean(sessionStorage.getItem(ELEVATED_KEY)); } catch (e) { return false; }
+  },
+  clearElevated: () => {
+    try { sessionStorage.removeItem(ELEVATED_KEY); } catch (e) {}
+  },
   clear: () => {
     try {
+      sessionStorage.removeItem(ELEVATED_KEY);
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
     } catch (e) {}
@@ -84,6 +106,7 @@ export const api = {
   }),
   getSession: () => apiRequest('/auth/session'),
   logout: () => apiRequest('/auth/logout', { method: 'POST' }),
+  endElevation: () => apiRequest('/auth/end-elevation', { method: 'POST' }),
   setPin: (data) => apiRequest('/auth/set-pin', {
     method: 'POST',
     body: JSON.stringify(data)

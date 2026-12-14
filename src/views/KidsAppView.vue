@@ -153,7 +153,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
-import { api } from '../services/api';
+import { api, session } from '../services/api';
 import PinModal from '../components/PinModal.vue';
 
 const router = useRouter();
@@ -308,6 +308,8 @@ async function submitPinModal(input) {
     }
     const res = await api.verifyPin(pinTarget.value.id, pin);
     if (res?.success) {
+      // Parent verified on a kid device: switch this tab to a parent session.
+      if (res.elevated_token) session.elevate(res.elevated_token);
       parentAuthed.value = true;
       parentAuthedProfile.value = pinTarget.value;
       authStore.selectProfile(pinTarget.value);

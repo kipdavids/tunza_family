@@ -93,6 +93,28 @@ router.get('/', async (req, res) => {
   }
 });
 
+/**
+ * A kid device that proves the parent PIN gets a short-lived parent session for
+ * this tab. Without it, the router guard would still see a kid session and send
+ * the parent straight back to the kid feed. The long-lived kid session is left
+ * untouched, so handing the device back to the child drops into the kid feed.
+ */
+async function parentElevation(req, profile) {
+  if (req.session?.role !== 'kid') return {};
+  try {
+    const elevated = await createSession({
+      account_id: profile.account_id,
+      profile_id: profile.id,
+      role: 'parent',
+      device_label: 'parent-elevation',
+      days: 0.5
+    });
+    return { elevated_token: elevated.token, elevated_expires_at: elevated.expires_at };
+  } catch (_) {
+    return {};
+  }
+}
+
 // POST /api/profiles/verify-pin - profile PIN verification (adult or kid)
 // A parent switch always checks the primary parent profile server-side. This
 // avoids relying on whichever adult profile happens to appear first in UI state.
@@ -131,8 +153,10 @@ router.post('/verify-parent-pin', async (req, res) => {
     }
 
     pinAttemptWindow.delete(attemptKey);
+    const elevation = await parentElevation(req, profile);
     res.json({
       success: true,
+      ...elevation,
       profile: { id: profile.id, account_id: profile.account_id, name: profile.name, avatar: profile.avatar, type: profile.type, role: profile.role }
     });
   } catch (err) {
@@ -191,8 +215,11 @@ router.post('/verify-pin', async (req, res) => {
     }
     pinAttemptWindow.delete(attemptKey);
 
+    // Adult PINs unlock parent mode from a kid device.
+    const elevation = profile.type === 'adult' ? await parentElevation(req, profile) : {};
     res.json({
       success: true,
+      ...elevation,
       message: 'PIN verified successfully',
       profile: {
         id: profile.id,

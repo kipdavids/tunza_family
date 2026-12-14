@@ -320,6 +320,20 @@ router.post('/logout', async (req, res) => {
   }
 });
 
+// POST /api/auth/end-elevation - drop a tab-scoped parent unlock without
+// touching the long-lived kid session on the same device.
+router.post('/end-elevation', async (req, res) => {
+  try {
+    const session = req.session;
+    if (session?.role === 'parent' && session.device_label === 'parent-elevation') {
+      await revokeSession(tokenFromRequest(req));
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Password recovery uses a parent profile PIN and is rate-limited per email/IP.
 router.post('/reset-password', async (req, res) => {
   try {

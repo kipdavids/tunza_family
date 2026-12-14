@@ -80,6 +80,14 @@ router.beforeEach(async (to) => {
     }
     return true;
   } catch (_) {
+    // An expired tab-scoped parent unlock must not sign the kid device out:
+    // drop the elevation and fall back to the device's own session.
+    if (session.isElevated()) {
+      session.clearElevated();
+      authStore.isCuratorUnlocked = false;
+      sessionStorage.removeItem('tunza_curator_unlocked');
+      return ['/curator', '/profiles', '/adult', '/admin'].includes(to.path) ? '/kid' : true;
+    }
     authStore.logout();
     return protectedRoute ? (to.path === '/kid' ? '/' : '/auth?mode=login') : true;
   }

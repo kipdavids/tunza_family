@@ -374,6 +374,12 @@ export const useAuthStore = defineStore('auth', {
       if (profile.type === 'child') {
         this.isCuratorUnlocked = false;
         sessionStorage.removeItem('tunza_curator_unlocked');
+        // Handing the device back to the child ends the tab-scoped parent
+        // unlock, so the long-lived kid session takes over again.
+        if (session.isElevated()) {
+          api.endElevation().catch(() => {});
+          session.clearElevated();
+        }
       }
     },
 
@@ -381,6 +387,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const res = await api.verifyPin(profileId, pin);
         if (res.success) {
+          if (res.elevated_token) session.elevate(res.elevated_token);
           this.isCuratorUnlocked = true;
           sessionStorage.setItem('tunza_curator_unlocked', 'true');
           const prof = this.profiles.find(p => p.id === profileId);
@@ -414,6 +421,9 @@ export const useAuthStore = defineStore('auth', {
     async switchToParent(pin) {
       const res = await api.verifyParentPin(pin);
       if (!res?.success || !res.profile?.id) return false;
+      // A verified parent on a kid device gets a parent session for this tab;
+      // otherwise the router guard would bounce /curator back to /kid.
+      if (res.elevated_token) session.elevate(res.elevated_token);
       let profile = this.profiles.find(item => item.id === res.profile.id);
       if (!profile) {
         await this.fetchProfiles(res.profile.account_id);
@@ -439,6 +449,10 @@ export const useAuthStore = defineStore('auth', {
     lockCurator() {
       this.isCuratorUnlocked = false;
       sessionStorage.removeItem('tunza_curator_unlocked');
+      if (session.isElevated()) {
+        api.endElevation().catch(() => {});
+        session.clearElevated();
+      }
     },
 
     clearProfile() {
