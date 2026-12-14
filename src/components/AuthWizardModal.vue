@@ -354,11 +354,11 @@
         <form @submit.prevent="submitParentPin" class="wizard-form">
           <div class="form-group">
             <label for="wiz-parent-pin">4-digit parent PIN</label>
-            <input id="wiz-parent-pin" v-model="parentPinForm.pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+            <input id="wiz-parent-pin" v-model="parentPinForm.pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required />
           </div>
           <div class="form-group">
             <label for="wiz-parent-pin-confirm">Confirm parent PIN</label>
-            <input id="wiz-parent-pin-confirm" v-model="parentPinForm.confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+            <input id="wiz-parent-pin-confirm" v-model="parentPinForm.confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required />
           </div>
           <div v-if="parentPinError" class="auth-error-banner"><span>{{ parentPinError }}</span></div>
           <button type="submit" class="btn btn-primary btn-full form-submit-btn" :disabled="isSavingParentPin">
@@ -574,7 +574,7 @@ async function submitRegistration() {
 
 async function submitParentPin() {
   parentPinError.value = '';
-  if (!/^\d{4}$/.test(parentPinForm.value.pin)) {
+  if (!/^\d{4,8}$/.test(parentPinForm.value.pin)) {
     parentPinError.value = 'Choose exactly 4 digits for your PIN.';
     return;
   }

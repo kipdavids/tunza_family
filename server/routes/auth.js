@@ -23,8 +23,8 @@ router.post('/register', async (req, res) => {
     if (!name || (!phone && !email)) {
       return res.status(400).json({ error: 'Name and either phone or email are required' });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    if (!/^\d{4,8}$/.test(password)) {
+      return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
     }
 
     const normPhone = normalizePhone(phone);
@@ -79,10 +79,11 @@ router.post('/register', async (req, res) => {
     // Every new parent gets their own adult profile in their own household
     // (no shared defaults). They can set a PIN later from the curator.
     const ownerProfileId = 'prof_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
+    const ownerPinRev = crypto.randomBytes(4).toString('hex');
     await db.execute({
-      sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash)
-            VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all', ?)`,
-      args: [ownerProfileId, accountId, name, null]
+      sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash, pin_rev)
+            VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all', ?, ?)`,
+      args: [ownerProfileId, accountId, name, passwordHash, ownerPinRev]
     });
 
     const session = await createSession({
@@ -325,8 +326,8 @@ router.post('/reset-password', async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const profilePin = String(req.body.profile_pin || '');
     const password = String(req.body.new_password || '');
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    if (!/^\d{4,8}$/.test(password)) {
+      return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
     }
     if (!email || !profilePin) {
       return res.status(400).json({ error: 'Email and parent profile PIN are required.' });
@@ -381,8 +382,8 @@ router.post('/complete-password-reset', async (req, res) => {
   try {
     const token = String(req.body.token || '');
     const password = String(req.body.new_password || '');
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    if (!/^\d{4,8}$/.test(password)) {
+      return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
     }
     if (!token || token.length > 128) {
       return res.status(400).json({ error: 'This reset link is invalid or expired.' });

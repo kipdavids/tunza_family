@@ -31,7 +31,7 @@
       <!-- PIN Digits Display -->
       <div class="flex justify-center space-x-3 mb-6">
         <div
-          v-for="i in 4"
+          v-for="i in Math.max(4, pin.length)"
           :key="i"
           :class="[
             'w-4 h-4 rounded-full border-2 transition-all duration-150',
@@ -173,6 +173,7 @@ const emit = defineEmits(['submit', 'cancel', 'success']);
 
 const pin = ref('');
 const hasError = ref(false);
+let autoSubmitTimer = null;
 const pinMissing = computed(() => /pin is not set|no parent pin/i.test(props.errorMessage || ''));
 
 watch(() => props.errorMessage, (newVal) => {
@@ -195,16 +196,26 @@ watch(() => props.errorMessage, (newVal) => {
 
 const addDigit = (digit) => {
   if (props.loading) return;
-  if (pin.value.length < 4) {
+  if (pin.value.length < 8) {
     pin.value += digit.toString();
+    // Most PINs are 4 digits: submit shortly after the 4th unless a 5th
+    // arrives, so 4-8 digit PINs both work without an extra tap.
     if (pin.value.length === 4) {
-      submitPin();
+      clearAutoSubmit();
+      autoSubmitTimer = setTimeout(() => { if (pin.value.length === 4) submitPin(); }, 700);
+    } else {
+      clearAutoSubmit();
     }
   }
 };
 
+const clearAutoSubmit = () => {
+  if (autoSubmitTimer) { clearTimeout(autoSubmitTimer); autoSubmitTimer = null; }
+};
+
 const removeDigit = () => {
   if (props.loading) return;
+  clearAutoSubmit();
   if (pin.value.length > 0) {
     pin.value = pin.value.slice(0, -1);
   }
@@ -212,11 +223,13 @@ const removeDigit = () => {
 
 const clearPin = () => {
   if (props.loading) return;
+  clearAutoSubmit();
   pin.value = '';
 };
 
 const submitPin = () => {
-  if (pin.value.length === 4 && !props.loading) {
+  clearAutoSubmit();
+  if (pin.value.length >= 4 && pin.value.length <= 8 && !props.loading) {
     emit('submit', pin.value);
   }
 };
@@ -229,7 +242,7 @@ const handleKeyDown = (e) => {
     removeDigit();
   } else if (e.key === 'Escape') {
     emit('cancel');
-  } else if (e.key === 'Enter' && pin.value.length === 4) {
+  } else if (e.key === 'Enter' && pin.value.length >= 4) {
     submitPin();
   }
 };
@@ -239,6 +252,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  clearAutoSubmit();
   window.removeEventListener('keydown', handleKeyDown);
 });
 </script>

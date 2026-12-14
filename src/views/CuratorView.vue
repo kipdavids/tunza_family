@@ -1420,11 +1420,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="block text-xs font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">
                 New 4-digit PIN
-                <input v-model="parentPinForm.newPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
+                <input v-model="parentPinForm.newPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
               </label>
               <label class="block text-xs font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">
                 Confirm new PIN
-                <input v-model="parentPinForm.confirmPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
+                <input v-model="parentPinForm.confirmPin" :type="showParentPinValues ? 'text' : 'password'" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required class="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm tracking-[0.3em]" :style="{ backgroundColor: 'var(--paper, #f8fafc)', borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink, #12233a)' }" />
               </label>
             </div>
             <label class="flex items-center gap-2 text-xs cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -2036,7 +2036,7 @@ async function loadParentPinStatus() {
 async function saveParentPin() {
   parentPinError.value = '';
   parentPinSaved.value = false;
-  if (!/^\d{4}$/.test(parentPinForm.value.newPin)) {
+  if (!/^\d{4,8}$/.test(parentPinForm.value.newPin)) {
     parentPinError.value = 'Choose exactly 4 digits for the parent PIN.';
     return;
   }

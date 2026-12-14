@@ -101,7 +101,7 @@ router.post('/verify-parent-pin', async (req, res) => {
     const accountId = req.session?.account_id;
     const pin = String(req.body?.pin || '');
     if (!accountId) return res.status(401).json({ error: 'Sign in to switch to parent mode.' });
-    if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: 'Enter your 4-digit Parent PIN.' });
+    if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: 'Enter your Parent PIN (4–8 digits).' });
 
     const result = await db.execute({
       sql: `SELECT id, account_id, name, avatar, type, pin_hash, COALESCE(pin_rev, '') AS pin_rev, role

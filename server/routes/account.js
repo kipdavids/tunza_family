@@ -131,7 +131,7 @@ router.put('/parent-pin', async (req, res) => {
     const accountId = getAccountId(req);
     const currentPassword = String(req.body?.current_password || '');
     const newPin = String(req.body?.new_pin || '');
-    if (!/^\d{4}$/.test(newPin)) return res.status(400).json({ error: 'Parent PIN must be exactly 4 digits.' });
+    if (!/^\d{4,8}$/.test(newPin)) return res.status(400).json({ error: 'Parent PIN must be 4 to 8 digits.' });
 
     const currentPin = await db.execute({
       sql: `SELECT pin_hash, COALESCE(pin_rev, '') AS pin_rev FROM profiles

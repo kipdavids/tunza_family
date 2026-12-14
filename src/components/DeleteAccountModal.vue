@@ -50,13 +50,13 @@
 
         <div>
           <label for="delete-parent-pin" class="block text-xs font-bold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
-            Enter 4-digit Parent PIN:
+            Enter Parent PIN:
           </label>
           <input
             id="delete-parent-pin"
             v-model="parentPin"
             type="password"
-            maxlength="4"
+            maxlength="8"
             placeholder="••••"
             class="w-full px-3.5 py-2.5 rounded-xl border text-center tracking-widest text-sm outline-none transition font-mono"
             :style="{

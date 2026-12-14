@@ -39,7 +39,7 @@
             {{ mode === 'register' ? 'Start Your Family Sanctuary' : 'Welcome Back' }}
           </h1>
           <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">
-            {{ mode === 'register' ? 'Create your parent account with a secure password.' : 'Sign in to your family account.' }}
+            {{ mode === 'register' ? 'Create your parent account with a 4–8 digit PIN.' : 'Sign in to your family account.' }}
           </p>
         </div>
 
@@ -102,7 +102,7 @@
           <div class="text-center mb-1">
             <h2 class="text-sm font-bold" :style="{ color: 'var(--ink, #12233a)' }">Reset your password</h2>
             <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
-              Confirm with your email and parent profile PIN, then choose a password with at least 8 characters.
+              Confirm with your email and parent profile PIN, then choose a 4–8 digit PIN.
             </p>
           </div>
 
@@ -140,13 +140,16 @@
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label for="reset-new-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">New password</label>
+              <label for="reset-new-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">New PIN</label>
               <input
                 id="reset-new-password"
                 v-model="resetForm.newPassword"
                 :type="showResetPasswords ? 'text' : 'password'"
-                minlength="8"
-                placeholder="At least 8 characters"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="4–8 digits"
                 autocomplete="new-password"
                 required
                 class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
@@ -154,13 +157,16 @@
               />
             </div>
             <div>
-              <label for="reset-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm</label>
+              <label for="reset-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm PIN</label>
               <input
                 id="reset-confirm-password"
                 v-model="resetForm.confirmPassword"
                 :type="showResetPasswords ? 'text' : 'password'"
-                minlength="8"
-                placeholder="Repeat password"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="Repeat PIN"
                 autocomplete="new-password"
                 required
                 class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
@@ -171,7 +177,7 @@
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
             <input v-model="showResetPasswords" type="checkbox" class="rounded" />
-            <span>Show passwords</span>
+            <span>Show PINs</span>
           </label>
 
           <div v-if="resetError" class="p-2.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-600 text-xs font-semibold">
@@ -225,17 +231,17 @@
           </div>
 
           <div>
-            <label for="reg-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
-            <input id="reg-password" v-model="regForm.password" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
+            <label for="reg-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
+            <input id="reg-password" v-model="regForm.password" :type="showRegisterPasswords ? 'text' : 'password'" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required placeholder="4–8 digits" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
           </div>
           <div>
-            <label for="reg-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm password</label>
-            <input id="reg-confirm-password" v-model="regForm.confirmPassword" :type="showRegisterPasswords ? 'text' : 'password'" minlength="8" autocomplete="new-password" required placeholder="Enter it again" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
+            <label for="reg-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm PIN</label>
+            <input id="reg-confirm-password" v-model="regForm.confirmPassword" :type="showRegisterPasswords ? 'text' : 'password'" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required placeholder="Enter it again" class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none" :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }" />
           </div>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
             <input v-model="showRegisterPasswords" type="checkbox" class="rounded" />
-            <span>Show passwords</span>
+            <span>Show PINs</span>
           </label>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -276,15 +282,18 @@
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label for="login-password" class="block text-[11px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
+              <label for="login-password" class="block text-[11px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
             </div>
             <div class="relative">
               <input
                 id="login-password"
                 v-model="loginForm.password"
                 :type="showLoginPassword ? 'text' : 'password'"
-                minlength="1"
-                placeholder="Your password"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="4–8 digit PIN"
                 autocomplete="current-password"
                 required
                 class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none transition"
@@ -295,7 +304,7 @@
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
             <input v-model="showLoginPassword" type="checkbox" class="rounded" />
-            <span>Show password</span>
+            <span>Show PIN</span>
           </label>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -321,7 +330,7 @@
             class="w-full py-1 text-[11px] font-semibold underline opacity-75 hover:opacity-100"
             @click="openReset"
           >
-            Forgot your password?
+            Forgot your PIN?
           </button>
         </form>
       </div>
@@ -376,8 +385,8 @@ async function handleResetPassword() {
   resetError.value = '';
   resetSuccess.value = '';
   const password = String(resetForm.value.newPassword || '');
-  if (password.length < 8) { resetError.value = 'Choose a password with at least 8 characters.'; return; }
-  if (password !== String(resetForm.value.confirmPassword || '')) { resetError.value = 'The passwords do not match.'; return; }
+  if (!/^\d{4,8}$/.test(password)) { resetError.value = 'PIN must be 4 to 8 digits.'; return; }
+  if (password !== String(resetForm.value.confirmPassword || '')) { resetError.value = 'The PINs do not match.'; return; }
   isResetting.value = true;
   try {
     const res = await api.resetPassword({
@@ -436,12 +445,12 @@ function forgetSavedAccount(acc) {
 async function handleRegister() {
   authError.value = '';
   const password = String(regForm.value.password || '');
-  if (password.length < 8) {
-    authError.value = 'Choose a password with at least 8 characters.';
+  if (!/^\d{4,8}$/.test(password)) {
+    authError.value = 'PIN must be 4 to 8 digits.';
     return;
   }
   if (password !== String(regForm.value.confirmPassword || '')) {
-    authError.value = 'The passwords do not match.';
+    authError.value = 'The PINs do not match.';
     return;
   }
   if (!regForm.value.email) {

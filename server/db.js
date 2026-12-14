@@ -420,6 +420,15 @@ async function initDb() {
   }
 
 
+  // Adult profiles that already have a PIN must also carry a pin_rev: the
+  // parent gate rejects a PIN without one. Filling it in changes no PIN.
+  try {
+    await db.execute(`
+      UPDATE profiles SET pin_rev = lower(hex(randomblob(4)))
+      WHERE pin_hash IS NOT NULL AND pin_hash != '' AND (pin_rev IS NULL OR pin_rev = '')
+    `);
+  } catch (_) {}
+
   // ── Household join codes ────────────────────────────────────────────────
   // Every account gets a short code a kid types once on their device to sign
   // in (usernames are only unique inside an account). Ambiguous characters
