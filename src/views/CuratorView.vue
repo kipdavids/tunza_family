@@ -1436,6 +1436,44 @@
               <span v-if="kidLockSaved" class="text-xs font-semibold text-emerald-600">Saved ✓</span>
             </div>
           </div>
+
+          <!-- Household join code for kid devices -->
+          <div
+            class="rounded-2xl border p-5 space-y-3 shadow-sm"
+            :style="{
+              backgroundColor: 'var(--card, #ffffff)',
+              borderColor: 'var(--line, #e2e8f0)',
+              color: 'var(--ink, #12233a)'
+            }"
+          >
+            <div>
+              <h4 class="text-sm font-bold flex items-center space-x-2">
+                <span>🏡</span>
+                <span>Household Join Code</span>
+              </h4>
+              <p class="text-xs mt-1" :style="{ color: 'var(--ink-soft, #64748b)' }">
+                Your child types this code <strong>once</strong> on their device when they sign in to Tunza Kids,
+                together with their username and password. After that the device stays signed in.
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="px-4 py-2 rounded-xl border font-mono text-lg font-black tracking-[0.25em]" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">
+                {{ householdCode || '——————' }}
+              </span>
+              <button
+                type="button"
+                class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:opacity-80"
+                :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--teal, #1d8f76)' }"
+                @click="copyHouseholdCode"
+              >
+                {{ householdCodeCopied ? 'Copied ✓' : 'Copy code' }}
+              </button>
+            </div>
+            <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              Keep it inside the family: anyone with this code can see the kid profiles on the sign-in screen.
+            </p>
+          </div>
         </div>
       </main>
     </div>
@@ -1718,7 +1756,28 @@ const kidLockSaved = ref(false);
 
 async function openSettingsTab() {
   activeViewTab.value = 'settings';
-  await loadKidLockSetting();
+  await Promise.all([loadKidLockSetting(), loadHouseholdCode()]);
+}
+
+const householdCode = ref('');
+const householdCodeCopied = ref(false);
+
+async function loadHouseholdCode() {
+  try {
+    const res = await api.getHouseholdCode();
+    householdCode.value = res?.household_code || '';
+  } catch (err) {
+    console.error('Error loading household code:', err);
+  }
+}
+
+async function copyHouseholdCode() {
+  if (!householdCode.value) return;
+  try {
+    await navigator.clipboard.writeText(householdCode.value);
+    householdCodeCopied.value = true;
+    setTimeout(() => { householdCodeCopied.value = false; }, 2000);
+  } catch (_) {}
 }
 
 async function loadKidLockSetting() {

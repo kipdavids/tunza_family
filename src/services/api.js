@@ -239,6 +239,7 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ seconds })
   }),
+  getHouseholdCode: () => apiRequest('/account/household-code'),
   deleteAccount: (pin, confirmation) => apiRequest('/account', {
     method: 'DELETE',
     body: JSON.stringify({ pin, confirmation })

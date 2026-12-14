@@ -100,6 +100,27 @@ router.put('/kid-lock', async (req, res) => {
   }
 });
 
+// GET /api/account/household-code - the join code kids type once on their device
+router.get('/household-code', async (req, res) => {
+  try {
+    const accountId = getAccountId(req);
+    if (!accountId) return res.status(400).json({ error: 'Account context required' });
+    const result = await db.execute({
+      sql: `SELECT household_code FROM accounts WHERE id = ?`,
+      args: [accountId]
+    });
+    let code = result.rows[0]?.household_code || '';
+    if (!code) {
+      const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for (let i = 0; i < 6; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+      await db.execute({ sql: `UPDATE accounts SET household_code = ? WHERE id = ?`, args: [code, accountId] });
+    }
+    res.json({ household_code: code });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // DELETE /api/account - Kenya Data Protection Act hard account deletion
 router.delete('/', async (req, res) => {
   try {
