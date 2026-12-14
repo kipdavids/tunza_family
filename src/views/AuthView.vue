@@ -127,35 +127,47 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Create PIN</label>
-              <input
-                v-model="regForm.pin"
-                type="password"
-                inputmode="numeric"
-                pattern="\d{4,8}"
-                minlength="4"
-                maxlength="8"
-                placeholder="4–8 digits"
-                autocomplete="new-password"
-                required
-                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
-                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
-              />
+              <div class="relative">
+                <input
+                  v-model="regForm.pin"
+                  :type="showPin ? 'text' : 'password'"
+                  inputmode="numeric"
+                  pattern="\d{4,8}"
+                  minlength="4"
+                  maxlength="8"
+                  placeholder="4–8 digits"
+                  autocomplete="new-password"
+                  required
+                  class="w-full rounded-xl py-2 px-3 pr-9 text-xs border outline-none tracking-widest transition"
+                  :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+                />
+                <button type="button" class="pin-eye" :aria-label="showPin ? 'Hide PIN' : 'Show PIN'" @click="showPin = !showPin">
+                  <EyeOff v-if="showPin" class="w-3.5 h-3.5" />
+                  <Eye v-else class="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <div>
               <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm PIN</label>
-              <input
-                v-model="regForm.confirmPin"
-                type="password"
-                inputmode="numeric"
-                pattern="\d{4,8}"
-                minlength="4"
-                maxlength="8"
-                placeholder="Repeat PIN"
-                autocomplete="new-password"
-                required
-                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
-                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
-              />
+              <div class="relative">
+                <input
+                  v-model="regForm.confirmPin"
+                  :type="showPin ? 'text' : 'password'"
+                  inputmode="numeric"
+                  pattern="\d{4,8}"
+                  minlength="4"
+                  maxlength="8"
+                  placeholder="Repeat PIN"
+                  autocomplete="new-password"
+                  required
+                  class="w-full rounded-xl py-2 px-3 pr-9 text-xs border outline-none tracking-widest transition"
+                  :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+                />
+                <button type="button" class="pin-eye" :aria-label="showPin ? 'Hide PIN' : 'Show PIN'" @click="showPin = !showPin">
+                  <EyeOff v-if="showPin" class="w-3.5 h-3.5" />
+                  <Eye v-else class="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
           <p class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -199,20 +211,26 @@
 
           <div>
             <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
-            <input
-              ref="pinInput"
-              v-model="loginForm.pin"
-              type="password"
-              inputmode="numeric"
-              pattern="\d{4,8}"
-              minlength="4"
-              maxlength="8"
-              placeholder="4–8 digit PIN"
-              autocomplete="current-password"
-              required
-              class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none tracking-widest transition"
-              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
-            />
+            <div class="relative">
+              <input
+                ref="pinInput"
+                v-model="loginForm.pin"
+                :type="showPin ? 'text' : 'password'"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="4–8 digit PIN"
+                autocomplete="current-password"
+                required
+                class="w-full rounded-xl py-2.5 px-3 pr-9 text-xs border outline-none tracking-widest transition"
+                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+              />
+              <button type="button" class="pin-eye" :aria-label="showPin ? 'Hide PIN' : 'Show PIN'" @click="showPin = !showPin">
+                <EyeOff v-if="showPin" class="w-3.5 h-3.5" />
+                <Eye v-else class="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
@@ -247,7 +265,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Loader2 } from 'lucide-vue-next';
+import { Loader2, Eye, EyeOff } from 'lucide-vue-next';
 import { useAuthStore } from '../stores/authStore';
 
 const route = useRoute();
@@ -258,6 +276,7 @@ const mode = ref('register'); // 'register' | 'login'
 const isLoading = ref(false);
 const authError = ref('');
 const remember = ref(true);
+const showPin = ref(false);
 const pinInput = ref(null);
 const savedAccounts = ref([]);
 const selectedSaved = ref(null);
@@ -351,3 +370,22 @@ async function handleLogin() {
   }
 }
 </script>
+
+<style scoped>
+.pin-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft, #64748b);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: .65;
+  transition: opacity .15s ease;
+}
+.pin-eye:hover { opacity: 1; }
+</style>
