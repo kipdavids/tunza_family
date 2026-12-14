@@ -44,9 +44,23 @@
         ></div>
       </div>
 
-      <!-- Error Message -->
+      <!-- Error Message / missing-PIN warning -->
       <div
-        v-if="errorMessage"
+        v-if="pinMissing"
+        role="alert"
+        class="text-left mb-4 py-3 px-3.5 rounded-xl border bg-amber-500/10 text-amber-700 border-amber-500/40 space-y-1"
+      >
+        <div class="flex items-center space-x-1.5 text-sm font-bold">
+          <span>⚠️</span><span>No Parent PIN is set</span>
+        </div>
+        <p class="text-[11px] leading-relaxed">
+          This parent profile has no PIN yet, so it cannot be unlocked here.
+          Sign in with your account, open <strong>Curator → Profiles</strong>, edit your parent profile and add a
+          4–8 digit PIN.
+        </p>
+      </div>
+      <div
+        v-else-if="errorMessage"
         class="text-xs font-semibold mb-4 py-2 px-3 rounded-xl border bg-rose-500/10 text-rose-600 border-rose-500/30"
       >
         {{ errorMessage }}
@@ -133,7 +147,8 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { showToast } from '../services/mwg';
 
 const props = defineProps({
   profile: {
@@ -158,15 +173,24 @@ const emit = defineEmits(['submit', 'cancel', 'success']);
 
 const pin = ref('');
 const hasError = ref(false);
+const pinMissing = computed(() => /pin is not set|no parent pin/i.test(props.errorMessage || ''));
 
 watch(() => props.errorMessage, (newVal) => {
-  if (newVal) {
-    hasError.value = true;
-    setTimeout(() => {
-      hasError.value = false;
-      pin.value = '';
-    }, 600);
+  if (!newVal) return;
+  if (pinMissing.value) {
+    // Make it impossible to miss: a popup plus the inline warning.
+    showToast({
+      title: 'No Parent PIN set',
+      body: 'Add a 4–8 digit PIN to your parent profile in Curator → Profiles.',
+      tone: 'error'
+    });
+    return;
   }
+  hasError.value = true;
+  setTimeout(() => {
+    hasError.value = false;
+    pin.value = '';
+  }, 600);
 });
 
 const addDigit = (digit) => {

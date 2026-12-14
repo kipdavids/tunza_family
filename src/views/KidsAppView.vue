@@ -69,9 +69,8 @@
       <!-- PARENT SIDE -->
       <div v-if="mode==='parent'" class="panel">
         <div class="parent-actions">
-          <button class="action primary" @click="goParentAccount">Sign in with account</button>
-          <button v-if="false && hasAccountContext" class="action" @click="showParentPin = !showParentPin">Sign in with PIN</button>
-          <button class="action" @click="goParentRegister">Create a parent account</button>
+          <button class="action primary" @click="goParentAccount">Sign in</button>
+          <button class="action" @click="goParentRegister">Register</button>
         </div>
 
         <div v-if="showParentPin" class="parent-pin">
@@ -426,7 +425,9 @@ onUnmounted(() => {
 .row-name { font-size: 15px; font-weight: 700; color: var(--ink,#12233a); }
 .row-sub { font-size: 12px; color: var(--ink-soft,#5b6f84); margin-top: 2px; }
 .row-lock { margin-left: auto; font-size: 12px; color: var(--ink-soft,#5b6f84); }
-.parent-actions { display: grid; gap: 10px; }
+.parent-actions { display: flex; gap: 10px; }
+.parent-actions .action { flex: 1; }
+.parent-pin-toggle { margin-top: 10px; text-align: center; }
 .action { padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line,#e7e2d6); background: var(--card,#fff); color: var(--ink,#12233a); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .action.primary { background: var(--teal,#1d8f76); color: #fff; border-color: var(--teal,#1d8f76); }
 .action:disabled { opacity: .6; cursor: default; }
