@@ -194,6 +194,8 @@ The API is **dual-mounted**: every route exists at both `/api/...` and `/tunza/a
 
 ## 7. Repository map
 
+> The tree was cleaned for public release after this guide was first written: local databases, `.env`, zip packages, generated `server/public` output and the MWG demo files were removed from the repository, docs moved to `docs/`, and maintenance scripts to `scripts/`. See `README.md` for the current top-level layout.
+
 ```
 tunza/
 ├── api/

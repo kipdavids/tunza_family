@@ -13,7 +13,7 @@ Tunza is built to deploy cleanly on a DirectAdmin / cPanel server:
 3. **Database Tier**:
    - **Default (Zero-Config)**: Embedded SQLite database (`tunza.db`) powered by `@libsql/client`. Pre-seeded with David, Spouse, Baby (8mo), Amani (6yo), and Baraka (14yo) with realistic curated pools.
    - **Optional (Cloud Sync)**: Connects directly to Turso Cloud SQL (`libsql://...`) simply by adding `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to `.env`.
-4. **1-Click Deployment Archive**: Automatically created at `tunza_cpanel_build.zip` using `node package_build.cjs`.
+4. **1-Click Deployment Archive**: Automatically created at `tunza_cpanel_build.zip` using `npm run package`.
 
 ---
 
@@ -23,7 +23,7 @@ Whenever you make changes to Tunza in development:
 
 ```bash
 cd "c:\Users\DKimutai.CIFOR-ICRAF\OneDrive - CIFOR-ICRAF\Documents\work\tunza"
-node package_build.cjs
+node scripts/package_build.cjs
 ```
 
 This script:
@@ -170,7 +170,7 @@ To launch both backend and frontend locally with live hot-reload:
 
 ```bash
 cd "c:\Users\DKimutai.CIFOR-ICRAF\OneDrive - CIFOR-ICRAF\Documents\work\tunza"
-node start.cjs
+node scripts/start.cjs
 ```
 
 - Web App: `http://localhost:5174`
