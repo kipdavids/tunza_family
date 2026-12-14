@@ -1080,6 +1080,17 @@
                 <span :style="{ color: 'var(--ink-soft, #64748b)' }">{{ p.type === 'adult' ? 'PIN Protected' : 'Safe Kid Stream' }}</span>
                 <div class="flex items-center space-x-1">
                   <button
+                    v-if="p.type === 'child'"
+                    @click="createAccessLinkFor({ profile_id: p.id, profile_name: p.name })"
+                    :disabled="accessLinkBusyId === p.id"
+                    class="p-1.5 rounded border transition hover:opacity-80 text-xs flex items-center space-x-1 disabled:opacity-50"
+                    :style="{ backgroundColor: 'var(--accent-soft, rgba(29,143,118,0.12))', borderColor: 'var(--teal, #1d8f76)', color: 'var(--teal, #1d8f76)' }"
+                    title="Create an access link for this kid"
+                  >
+                    <span>🔗</span>
+                    <span>{{ accessLinkBusyId === p.id ? '…' : 'Link' }}</span>
+                  </button>
+                  <button
                     @click="openEditProfile(p)"
                     class="p-1.5 rounded border transition hover:opacity-80 text-xs flex items-center space-x-1"
                     :style="{
@@ -2175,6 +2186,7 @@ async function createAccessLinkFor(n) {
     const res = await api.createKidAccessLink(n.profile_id, 7);
     accessLinkResult.value = res;
     accessLinkCopied.value = false;
+    activeViewTab.value = 'notifications';
     await loadNotifications();
     showToast({ title: 'Access link ready', body: `Send it to ${n.profile_name}.`, tone: 'success' });
   } catch (err) {
