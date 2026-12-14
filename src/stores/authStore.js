@@ -1,11 +1,10 @@
 ﻿import { defineStore } from 'pinia';
 import { api, session } from '../services/api';
-import { signInWithGoogle, logOut as fbLogOut } from '../services/firebase';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     // User Account State
-    user: JSON.parse(localStorage.getItem('tunza_user') || 'null'),
+    user: JSON.parse(localStorage.getItem('tunza_user') || sessionStorage.getItem('tunza_user') || 'null'),
     isAdmin: localStorage.getItem('tunza_is_admin') === 'true' || false,
     activePlan: localStorage.getItem('tunza_plan') || 'free', // 'free' | 'monthly' | 'annual' | 'annual_limited'
     subscriptionStatus: localStorage.getItem('tunza_sub_status') || 'free', // 'trialing' | 'active' | 'cancelling' | 'free' | 'expired'
@@ -113,83 +112,72 @@ export const useAuthStore = defineStore('auth', {
       this.upgradeSheet.isOpen = false;
     },
 
-    // 1-Click Google Login
-    async loginWithGoogle(targetPlan = 'free', isTrial = false) {
+    // Persist the signed-in parent for the next launch, or only for this
+    // browser session when "Keep me signed in" is unchecked.
+    persistUser(user, remember = true) {
       try {
-        const gUser = await signInWithGoogle();
-        let user = {
-          id: gUser.uid,
-          account_id: this.user?.account_id || null,
-          name: gUser.name,
-          email: gUser.email,
-          phone: this.user?.phone || '',
-          avatar: gUser.avatar,
-          plan: targetPlan,
-          provider: 'google'
+        localStorage.removeItem('tunza_user');
+        sessionStorage.removeItem('tunza_user');
+        (remember ? localStorage : sessionStorage).setItem('tunza_user', JSON.stringify(user));
+      } catch (e) {}
+    },
+
+    // Saved accounts on this device (like a "continue as" list). The session
+    // token decides access; this list is only the friendly picker.
+    getSavedAccounts() {
+      try { return JSON.parse(localStorage.getItem('tunza_saved_accounts') || '[]'); } catch (e) { return []; }
+    },
+
+    rememberAccount(user) {
+      if (!user?.id) return;
+      try {
+        const entry = {
+          id: user.id,
+          account_id: user.account_id,
+          name: user.name,
+          email: user.email || '',
+          saved_at: new Date().toISOString()
         };
+        const list = this.getSavedAccounts().filter(a => a.id !== entry.id);
+        localStorage.setItem('tunza_saved_accounts', JSON.stringify([entry, ...list].slice(0, 5)));
+      } catch (e) {}
+    },
 
-        // Try backend sync
-        try {
-          const res = await api.googleLogin({
-            uid: gUser.uid,
-            name: gUser.name,
-            email: gUser.email,
-            avatar: gUser.avatar,
-            plan: targetPlan
-          });
-          if (res.user) {
-            user = { ...user, ...res.user };
-            if (res.profiles) this.profiles = res.profiles;
-            if (res.session_token) session.save(res.session_token);
-          }
-        } catch (backendErr) {
-          console.warn('Backend Google auth sync fallback:', backendErr.message);
-        }
-
-        this.user = user;
-        localStorage.setItem('tunza_user', JSON.stringify(user));
-
-        if (isTrial && targetPlan !== 'free') {
-          await this.startFreeTrial(targetPlan);
-        } else {
-          this.activePlan = targetPlan;
-          localStorage.setItem('tunza_plan', targetPlan);
-        }
-
-        await this.fetchProfiles();
-        return user;
-      } catch (err) {
-        console.error('Google login error:', err);
-        throw err;
-      }
+    forgetAccount(accountId) {
+      try {
+        const list = this.getSavedAccounts().filter(a => a.id !== accountId);
+        localStorage.setItem('tunza_saved_accounts', JSON.stringify(list));
+      } catch (e) {}
     },
 
     // User Registration
-    async registerUser({ name, phone, email, password }, targetPlan = 'free') {
-      const res = await api.register({ name, phone, email, password, plan: targetPlan });
+    async registerUser({ name, phone, email, pin }, targetPlan = 'free', remember = true) {
+      const res = await api.register({ name, phone, email, pin, plan: targetPlan });
       const newUser = res?.user;
       if (!newUser) throw new Error(res?.error || 'Registration failed');
 
-      if (res.session_token) session.save(res.session_token);
+      if (res.session_token) session.save(res.session_token, remember);
+      if (remember) this.rememberAccount(newUser);
       this.user = newUser;
       this.activePlan = targetPlan;
-      localStorage.setItem('tunza_user', JSON.stringify(newUser));
+      this.persistUser(newUser, remember);
       localStorage.setItem('tunza_plan', targetPlan);
-      await this.fetchProfiles();
+      await this.fetchProfiles(newUser.account_id);
       return newUser;
     },
 
     // User Login
-    async loginUser({ identifier, password }) {
-      const res = await api.login({ identifier, password });
+    async loginUser({ identifier, pin, password }, remember = true) {
+      const res = await api.login({ identifier, pin: pin ?? password });
       const user = res?.user;
       if (!user) throw new Error(res?.error || 'Login failed');
 
-      if (res.session_token) session.save(res.session_token);
+      if (res.session_token) session.save(res.session_token, remember);
+      if (remember) this.rememberAccount(user);
       this.user = user;
       if (Array.isArray(res?.profiles)) this.profiles = res.profiles;
-      localStorage.setItem('tunza_user', JSON.stringify(user));
-      await this.fetchProfiles();
+      this.persistUser(user, remember);
+      await this.fetchProfiles(user.account_id);
       return user;
     },
 
@@ -203,6 +191,7 @@ export const useAuthStore = defineStore('auth', {
       this.isCuratorUnlocked = false;
       this.profiles = [];
       localStorage.removeItem('tunza_user');
+      sessionStorage.removeItem('tunza_user');
       localStorage.removeItem('tunza_active_profile');
       sessionStorage.removeItem('tunza_curator_unlocked');
     },

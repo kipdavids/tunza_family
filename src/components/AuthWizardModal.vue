@@ -12,19 +12,8 @@
           <p class="subhead">Takes under a minute. Add your kids once you're in.</p>
         </div>
 
-        <!-- Google One-Tap Shortcut -->
-        <button type="button" @click="handleGoogleSignIn" class="btn btn-google">
-          <svg width="18" height="18" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.94H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.26c-.25-.72-.38-1.49-.38-2.26s.13-1.54.38-2.26V6.59H1.26C.46 8.18 0 9.97 0 12s.46 3.82 1.26 5.41l4.02-3.15z"/>
-            <path fill="#EA4335" d="M12 4.77c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.59l4.02 3.15c.95-2.84 3.6-4.97 6.72-4.97z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-
         <div class="divider">
-          <span>or sign up with phone</span>
+          <span>or sign up with email</span>
         </div>
 
         <form @submit.prevent="submitRegistration" class="wizard-form">
@@ -39,36 +28,32 @@
           </div>
 
           <div class="form-group">
-            <label>Phone Number (M-Pesa)</label>
-            <input
-              v-model="regForm.phone"
-              type="tel"
-              placeholder="0712 345 678"
-              required
-            />
-            <span class="field-hint">
-              We'll use this number for M-Pesa payments too, so use the one you pay with.
-            </span>
-          </div>
-
-          <div class="form-group">
-            <label>Email <span class="optional-tag">(Optional)</span></label>
+            <label>Email</label>
             <input
               v-model="regForm.email"
               type="email"
               placeholder="you@domain.com"
+              autocomplete="email"
+              required
             />
           </div>
 
           <div class="form-group">
-            <label>Password</label>
+            <label>Create PIN (4–8 digits)</label>
             <input
-              v-model="regForm.password"
+              v-model="regForm.pin"
               type="password"
-              placeholder="At least 6 characters"
+              inputmode="numeric"
+              placeholder="4–8 digit PIN"
+              pattern="\d{4,8}"
+              minlength="4"
+              maxlength="8"
+              autocomplete="new-password"
               required
-              minlength="6"
             />
+            <span class="field-hint">
+              This PIN unlocks parent controls. Keep it to yourself.
+            </span>
           </div>
 
           <div v-if="regError" class="auth-error-banner">
@@ -107,26 +92,27 @@
           </div>
 
           <div class="form-group">
-            <label>Phone or Email</label>
+            <label>Email or Phone</label>
             <input
               v-model="loginForm.identifier"
               type="text"
-              placeholder="0712345678 or parent@gmail.com"
+              placeholder="parent@gmail.com"
               required
             />
           </div>
 
           <div class="form-group">
             <div class="label-with-action">
-              <label>Password</label>
-              <button type="button" @click="handleForgotPassword" class="forgot-link">
-                Forgot password?
-              </button>
+              <label>PIN</label>
             </div>
             <input
               v-model="loginForm.password"
               type="password"
-              placeholder="Your password"
+              inputmode="numeric"
+              placeholder="4–8 digit PIN"
+              pattern="\d{4,8}"
+              minlength="4"
+              maxlength="8"
               required
             />
           </div>
@@ -473,7 +459,6 @@ watch(
       currentStep.value = val.step || 'register';
       selectedPlan.value = val.targetPlan || 'free';
       if (val.initialPhone) {
-        regForm.value.phone = val.initialPhone;
         mpesaPhoneInput.value = val.initialPhone;
       }
     }
@@ -484,9 +469,8 @@ watch(
 // Forms State
 const regForm = ref({
   name: '',
-  phone: '',
   email: '',
-  password: ''
+  pin: ''
 });
 
 const loginForm = ref({
@@ -502,7 +486,7 @@ const mpesaStatus = ref('idle'); // 'idle' | 'waiting' | 'success' | 'failure'
 const mpesaReceipt = ref('');
 const checkoutRequestId = ref('');
 
-const mpesaDisplayPhone = computed(() => mpesaPhoneInput.value || regForm.value.phone || '0712345678');
+const mpesaDisplayPhone = computed(() => mpesaPhoneInput.value || '0712345678');
 
 // Family Wizard State
 const ageBands = [
@@ -556,31 +540,13 @@ function switchToRegister() {
 }
 
 // Handlers
-async function handleGoogleSignIn() {
-  try {
-    regError.value = '';
-    const isTrial = authStore.authWizard.isTrial || selectedPlan.value !== 'free';
-    await authStore.loginWithGoogle(selectedPlan.value, isTrial);
-
-    if (selectedPlan.value === 'free') {
-      currentStep.value = 'family_wizard';
-    } else if (isTrial) {
-      currentStep.value = 'family_wizard';
-    } else {
-      currentStep.value = 'mpesa';
-    }
-  } catch (err) {
-    regError.value = err.message || 'Google Sign-in failed. Please try again.';
-  }
-}
-
 async function submitRegistration() {
-  if (!regForm.value.name || !regForm.value.phone) return;
+  if (!regForm.value.name || !regForm.value.email || !/^\d{4,8}$/.test(String(regForm.value.pin || ''))) return;
   regError.value = '';
   isRegistering.value = true;
   try {
     await authStore.registerUser(regForm.value, selectedPlan.value);
-    mpesaPhoneInput.value = regForm.value.phone;
+    mpesaPhoneInput.value = authStore.user?.phone || '';
 
     if (authStore.authWizard.isTrial && selectedPlan.value !== 'free') {
       await authStore.startFreeTrial(selectedPlan.value);
@@ -620,10 +586,6 @@ async function submitLogin() {
   }
 }
 
-function handleForgotPassword() {
-  alert('A password reset link will be sent to your registered phone or email.');
-}
-
 function proceedWithFreePlan() {
   selectedPlan.value = 'free';
   authStore.downgradePlan();
@@ -631,7 +593,7 @@ function proceedWithFreePlan() {
 }
 
 function proceedToMpesa() {
-  mpesaPhoneInput.value = regForm.value.phone || authStore.user?.phone || '0712345678';
+  mpesaPhoneInput.value = authStore.user?.phone || '0712345678';
   mpesaStatus.value = 'idle';
   currentStep.value = 'mpesa';
 }

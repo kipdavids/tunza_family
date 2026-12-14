@@ -312,18 +312,19 @@ The full pitch, with the shared `SiteHeader`:
 A calm interactive product preview (replaces an older three-tab "simulator").
 
 - Left hero: "See Tunza in motion.", three points (parent adds → approved into a child pool → kid plays), CTAs.
-- Right: a faithful mock login card. The Google button and the form hand off to the real `/auth?mode=login` (carrying a typed email). A note says sign-in happens on the real page.
+- Right: a faithful mock login card (email + PIN). The form hands off to the real `/auth?mode=login` (carrying a typed email). A note says sign-in happens on the real page.
 - Below: a **walkthrough** with Parents / Kids tabs, a Play/Pause auto-advance (3.2 s per step, disabled for reduced motion), step buttons, a progress bar, and mocked scenes (login → curator add → assign to child → success; kid profile pick → feed → player). Tabs support arrow-key navigation.
 
 ### 8.5 `/auth` (`AuthView`)
 
 One card in two modes (toggled by tabs or `?mode=register|login`):
 
-- **Register:** name, phone (M-Pesa), optional email, password (min 6). "Create Family Account."
-- **Sign in:** phone or email + password.
-- **Continue with Google** (Firebase popup; falls back to a demo Google user when Firebase keys are not configured).
+- **Register:** name, email, PIN (4–8 digits) + confirm PIN, and "Keep me signed in on this device". "Create Family Account."
+- **Sign in:** email + PIN.
+- **Saved accounts:** accounts used on this device appear as "continue as" cards; tapping one fills the email and asks for the PIN. They can be removed individually.
+- No Google sign-in: the flow is email + PIN only.
 - On success both flows go to `/profiles`.
-- Backend: `POST /api/auth/register|login|google`. Passwords are bcrypt-hashed. Registration creates a new `accounts` row and a `users` row.
+- Backend: `POST /api/auth/register|login`. The PIN is bcrypt-hashed (stored in `users.password_hash`), a session token is issued, and registration creates a new `accounts` row, a `users` row, and the parent's own adult profile (with the same PIN).
 
 ### 8.6 `/profiles` (`ProfilePickerView`)
 
@@ -475,7 +476,7 @@ A richer, dark-themed dialog used from the Curator library.
 
 | Flow | Trigger | Mechanism |
 |---|---|---|
-| **Adult PIN** | Profile picker, kid parent-lock, curator entry | 4-digit PIN, bcrypt `profiles.pin_hash`; successful verify sets `tunza_curator_unlocked` in sessionStorage |
+| **Adult PIN** | Profile picker, kid parent-lock, curator entry | 4–8 digit PIN created at registration (or set later), bcrypt `profiles.pin_hash`; successful verify sets `tunza_curator_unlocked` in sessionStorage |
 | **Child password** | Kid login on `/` | `profiles.username` + `password_hash`, scoped to the account |
 | **Kid login request** | "Forgot password? Ask parent" | `kid_login_requests` row; kid polls, parent approves with PIN |
 | **Quick approve (starter pack)** | Kid mode parent sheet | Assigns `pool_general` + age-band pool to the child |
@@ -749,8 +750,8 @@ All routes are mounted at both `/api` and `/tunza/api`. Identity is passed in he
 - `GET /api/health` → `{status:'ok', service, version, timestamp}`
 
 ### Auth
-- `POST /api/auth/register` `{name, phone?, email?, password, plan?}` → returns `session_token`, `user.household_code`, and creates the parent's own adult profile
-- `POST /api/auth/login` `{identifier, password}` → returns `session_token`
+- `POST /api/auth/register` `{name, phone?, email?, pin, plan?}` → returns `session_token`, `user.household_code`, and creates the parent's own adult profile (email is the primary identifier; PIN is 4–8 digits)
+- `POST /api/auth/login` `{identifier, pin}` → returns `session_token`
 - `POST /api/auth/google` `{uid, name, email, avatar?, plan?}` → returns `session_token`
 - `GET /api/auth/session` → current session, account and profile
 - `POST /api/auth/logout` → revokes this device's session
@@ -1129,7 +1130,7 @@ Before this change, every API route fell back to `acc_david` when no account was
 
 | Property | Parent session | Kid session |
 |---|---|---|
-| Created by | `register`, `login`, `google` | `kid-login` |
+| Created by | `register`, `login` | `kid-login` |
 | Lifetime | 30 days | 180 days |
 | Stored on device | `tunza_session_token` (localStorage) | `tunza_session_token` + `tunza_kid_session` (localStorage) |
 | Server storage | `sessions.token_hash` (SHA-256), never the raw token | same |
@@ -1139,7 +1140,7 @@ The Express middleware resolves the token before every route and makes the sessi
 
 ### Login and "download" behavior
 
-- **Parent phone/tablet:** register or sign in once. `tunza_user` + `tunza_session_token` persist in localStorage, so the installed PWA reopens signed in. The curator still re-locks at app close (sessionStorage), so a PIN is required to re-enter parent controls.
+- **Parent phone/tablet:** register or sign in once with **email + PIN (4–8 digits)**. `tunza_user` + `tunza_session_token` persist in localStorage, so the installed PWA reopens signed in. The account appears in the "Accounts on this device" list on `/auth` for one-tap return (PIN still required). Unchecking "Keep me signed in" stores the session in sessionStorage and skips that list. The curator still re-locks at app close (sessionStorage), so a PIN is required to re-enter parent controls.
 - **Kid device:** the parent creates the child profile (username + password), installs Tunza Kids on the kid device, and the kid signs in once with the household code + username + password. The kid session persists in localStorage, so the PWA opens straight into `/kid` for up to 180 days. A parent can end it by logging out on that device or changing/deleting the kid profile.
 - **Android/Chrome:** the installed PWA shares localStorage with the browser tab, so an existing session carries into the download.
 - **iOS:** the home-screen web app has separate storage from Safari. After installing, sign in once inside the installed app; it persists from then on. For a kid device this is a one-time step by the parent.

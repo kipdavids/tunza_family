@@ -11,18 +11,28 @@ function getApiBase() {
 }
 
 // The device session token is kept in localStorage (not sessionStorage) so an
-// installed PWA stays signed in across launches and downloads.
+// installed PWA stays signed in across launches and downloads. When the parent
+// unchecks "remember this device", it goes to sessionStorage instead and ends
+// when the browser closes.
 const SESSION_KEY = 'tunza_session_token';
 
 export const session = {
   token: () => {
-    try { return localStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
+    try { return localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
   },
-  save: (token) => {
-    try { if (token) localStorage.setItem(SESSION_KEY, token); } catch (e) {}
+  save: (token, remember = true) => {
+    try {
+      if (!token) return;
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, token);
+    } catch (e) {}
   },
   clear: () => {
-    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch (e) {}
   }
 };
 
@@ -40,7 +50,7 @@ export async function apiRequest(endpoint, options = {}) {
   if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
 
   // Attach active user context if stored
-  const storedUser = localStorage.getItem('tunza_user');
+  const storedUser = localStorage.getItem('tunza_user') || sessionStorage.getItem('tunza_user');
   if (storedUser) {
     try {
       const parsed = JSON.parse(storedUser);

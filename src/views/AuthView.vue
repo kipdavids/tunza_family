@@ -21,7 +21,7 @@
       </div>
     </header>
 
-    <!-- Center Card Container (Maximized, No Scroll) -->
+    <!-- Center Card Container -->
     <main class="w-full max-w-md mx-auto my-auto py-2 z-10">
       <div
         class="rounded-3xl p-6 sm:p-8 shadow-2xl border transition-all"
@@ -39,8 +39,40 @@
             {{ mode === 'register' ? 'Start Your Family Sanctuary' : 'Welcome Back' }}
           </h1>
           <p class="text-xs" :style="{ color: 'var(--ink-soft, #64748b)' }">
-            {{ mode === 'register' ? 'Pure, calm, parent-approved screen time in under 60 seconds.' : 'Sign in to access your curator tools and family profiles.' }}
+            {{ mode === 'register' ? 'Email and a 4–8 digit PIN. That is all it takes.' : 'Sign in with your email and PIN.' }}
           </p>
+        </div>
+
+        <!-- Saved accounts on this device -->
+        <div v-if="savedAccounts.length" class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">Accounts on this device</span>
+            <button type="button" class="text-[10px] font-bold underline opacity-70 hover:opacity-100" @click="useAnotherAccount">Use another account</button>
+          </div>
+          <div class="space-y-1.5">
+            <div
+              v-for="acc in savedAccounts"
+              :key="acc.id"
+              class="flex items-center gap-2.5 rounded-2xl border px-3 py-2 cursor-pointer transition hover:opacity-90"
+              :class="selectedSaved?.id === acc.id ? 'ring-2' : ''"
+              :style="{ borderColor: selectedSaved?.id === acc.id ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }"
+              @click="selectSavedAccount(acc)"
+            >
+              <span class="w-8 h-8 rounded-xl grid place-items-center text-sm font-black text-white" :style="{ backgroundColor: 'var(--teal, #1d8f76)' }">
+                {{ (acc.name || '?').slice(0, 1).toUpperCase() }}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-xs font-bold truncate" :style="{ color: 'var(--ink, #12233a)' }">{{ acc.name }}</span>
+                <span class="block text-[10px] truncate" :style="{ color: 'var(--ink-soft, #64748b)' }">{{ acc.email || acc.id }}</span>
+              </span>
+              <button
+                type="button"
+                class="p-1.5 rounded-lg text-xs opacity-50 hover:opacity-100 hover:bg-black/5"
+                :aria-label="'Remove ' + acc.name + ' from this device'"
+                @click.stop="forgetSavedAccount(acc)"
+              >✕</button>
+            </div>
+          </div>
         </div>
 
         <!-- Mode Tab Pill Switcher -->
@@ -65,34 +97,6 @@
           </button>
         </div>
 
-        <!-- 1-Click Google Authentication Button -->
-        <button
-          type="button"
-          @click="handleGoogleAuth"
-          :disabled="isGoogleLoading"
-          class="w-full py-2.5 px-4 rounded-2xl border text-xs font-bold transition flex items-center justify-center space-x-2.5 shadow-sm hover:opacity-90 active:scale-98 disabled:opacity-50 mb-4"
-          :style="{
-            backgroundColor: 'var(--paper, #f6f3eb)',
-            borderColor: 'var(--line, #e2e8f0)',
-            color: 'var(--ink, #12233a)'
-          }"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.94H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.26c-.25-.72-.38-1.49-.38-2.26s.13-1.54.38-2.26V6.59H1.26C.46 8.18 0 9.97 0 12s.46 3.82 1.26 5.41l4.02-3.15z"/>
-            <path fill="#EA4335" d="M12 4.77c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.59l4.02 3.15c.95-2.84 3.6-4.97 6.72-4.97z"/>
-          </svg>
-          <span v-if="isGoogleLoading">Connecting Google...</span>
-          <span v-else>Continue with Google</span>
-        </button>
-
-        <div class="relative flex py-2 items-center mb-4">
-          <div class="flex-grow border-t" :style="{ borderColor: 'var(--line, #e2e8f0)' }"></div>
-          <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">or with password</span>
-          <div class="flex-grow border-t" :style="{ borderColor: 'var(--line, #e2e8f0)' }"></div>
-        </div>
-
         <!-- FORM: REGISTER -->
         <form v-if="mode === 'register'" @submit.prevent="handleRegister" class="space-y-3">
           <div>
@@ -103,61 +107,65 @@
               placeholder="e.g. Mama Liam, David"
               required
               class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
             />
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Phone Number (M-Pesa)</label>
-            <input
-              v-model="regForm.phone"
-              type="tel"
-              placeholder="0712 345 678"
-              required
-              class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
-            />
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email <span class="font-normal lowercase">(optional)</span></label>
+            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
             <input
               v-model="regForm.email"
               type="email"
               placeholder="parent@domain.com"
+              autocomplete="email"
+              required
               class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
             />
           </div>
 
-          <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
-            <input
-              v-model="regForm.password"
-              type="password"
-              placeholder="At least 6 characters"
-              minlength="6"
-              required
-              class="w-full rounded-xl py-2 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
-            />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Create PIN</label>
+              <input
+                v-model="regForm.pin"
+                type="password"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="4–8 digits"
+                autocomplete="new-password"
+                required
+                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
+                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Confirm PIN</label>
+              <input
+                v-model="regForm.confirmPin"
+                type="password"
+                inputmode="numeric"
+                pattern="\d{4,8}"
+                minlength="4"
+                maxlength="8"
+                placeholder="Repeat PIN"
+                autocomplete="new-password"
+                required
+                class="w-full rounded-xl py-2 px-3 text-xs border outline-none tracking-widest transition"
+                :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
+              />
+            </div>
           </div>
+          <p class="text-[10px]" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            This PIN unlocks parent controls (curator, profiles, settings). Keep it to yourself.
+          </p>
+
+          <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            <input v-model="remember" type="checkbox" class="rounded" />
+            <span>Keep me signed in on this device</span>
+          </label>
 
           <div v-if="authError" class="p-2.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-600 text-xs font-semibold">
             {{ authError }}
@@ -167,10 +175,7 @@
             type="submit"
             :disabled="isLoading"
             class="w-full py-2.5 rounded-2xl text-xs font-bold text-white shadow-lg transition flex items-center justify-center space-x-2 active:scale-98 disabled:opacity-50 mt-4"
-            :style="{
-              backgroundColor: 'var(--teal, #1d8f76)',
-              boxShadow: '0 8px 20px var(--accent-soft, rgba(29,143,118,0.25))'
-            }"
+            :style="{ backgroundColor: 'var(--teal, #1d8f76)', boxShadow: '0 8px 20px var(--accent-soft, rgba(29,143,118,0.25))' }"
           >
             <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin" />
             <span v-else>Create Family Account</span>
@@ -180,36 +185,40 @@
         <!-- FORM: SIGN IN -->
         <form v-else @submit.prevent="handleLogin" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Phone or Email</label>
+            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Email</label>
             <input
               v-model="loginForm.identifier"
-              type="text"
-              placeholder="0712 345 678 or parent@gmail.com"
+              type="email"
+              placeholder="parent@gmail.com"
+              autocomplete="email"
               required
               class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
             />
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Password</label>
+            <label class="block text-[11px] font-bold uppercase tracking-wider mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">PIN</label>
             <input
-              v-model="loginForm.password"
+              ref="pinInput"
+              v-model="loginForm.pin"
               type="password"
-              placeholder="Your password"
+              inputmode="numeric"
+              pattern="\d{4,8}"
+              minlength="4"
+              maxlength="8"
+              placeholder="4–8 digit PIN"
+              autocomplete="current-password"
               required
-              class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none transition"
-              :style="{
-                backgroundColor: 'var(--paper, #f6f3eb)',
-                borderColor: 'var(--line, #cbd5e1)',
-                color: 'var(--ink, #12233a)'
-              }"
+              class="w-full rounded-xl py-2.5 px-3 text-xs border outline-none tracking-widest transition"
+              :style="{ backgroundColor: 'var(--paper, #f6f3eb)', borderColor: 'var(--line, #cbd5e1)', color: 'var(--ink, #12233a)' }"
             />
           </div>
+
+          <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            <input v-model="remember" type="checkbox" class="rounded" />
+            <span>Keep me signed in on this device</span>
+          </label>
 
           <div v-if="authError" class="p-2.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-600 text-xs font-semibold">
             {{ authError }}
@@ -219,10 +228,7 @@
             type="submit"
             :disabled="isLoading"
             class="w-full py-2.5 rounded-2xl text-xs font-bold text-white shadow-lg transition flex items-center justify-center space-x-2 active:scale-98 disabled:opacity-50 mt-4"
-            :style="{
-              backgroundColor: 'var(--teal, #1d8f76)',
-              boxShadow: '0 8px 20px var(--accent-soft, rgba(29,143,118,0.25))'
-            }"
+            :style="{ backgroundColor: 'var(--teal, #1d8f76)', boxShadow: '0 8px 20px var(--accent-soft, rgba(29,143,118,0.25))' }"
           >
             <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin" />
             <span v-else>Sign In to Sanctuary</span>
@@ -239,7 +245,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Loader2 } from 'lucide-vue-next';
 import { useAuthStore } from '../stores/authStore';
@@ -250,55 +256,76 @@ const authStore = useAuthStore();
 
 const mode = ref('register'); // 'register' | 'login'
 const isLoading = ref(false);
-const isGoogleLoading = ref(false);
 const authError = ref('');
+const remember = ref(true);
+const pinInput = ref(null);
+const savedAccounts = ref([]);
+const selectedSaved = ref(null);
 
-const regForm = ref({
-  name: '',
-  phone: '',
-  email: '',
-  password: ''
-});
+const regForm = ref({ name: '', email: '', pin: '', confirmPin: '' });
+const loginForm = ref({ identifier: '', pin: '' });
 
-const loginForm = ref({
-  identifier: '',
-  password: ''
-});
+function loadSavedAccounts() {
+  savedAccounts.value = authStore.getSavedAccounts();
+}
 
 onMounted(() => {
+  loadSavedAccounts();
   if (route.query.mode === 'login' || route.path === '/login') {
     mode.value = 'login';
   } else {
     mode.value = 'register';
   }
-  if (route.query.phone) {
-    regForm.value.phone = route.query.phone;
-    loginForm.value.identifier = route.query.phone;
+  const email = route.query.email || route.query.phone;
+  if (email) {
+    loginForm.value.identifier = String(email);
+    mode.value = 'login';
   }
 });
 
-async function handleGoogleAuth() {
-  isGoogleLoading.value = true;
+function selectSavedAccount(acc) {
+  selectedSaved.value = acc;
+  loginForm.value.identifier = acc.email || '';
+  mode.value = 'login';
   authError.value = '';
-  try {
-    const targetPlan = route.query.plan || 'monthly';
-    const isTrial = route.query.trial === 'true' || true;
-    await authStore.loginWithGoogle(targetPlan, isTrial);
-    router.push('/profiles');
-  } catch (err) {
-    authError.value = err.message || 'Google authentication failed. Please try again.';
-  } finally {
-    isGoogleLoading.value = false;
-  }
+  nextTick(() => pinInput.value?.focus?.());
+}
+
+function useAnotherAccount() {
+  selectedSaved.value = null;
+  loginForm.value = { identifier: '', pin: '' };
+  mode.value = 'login';
+}
+
+function forgetSavedAccount(acc) {
+  authStore.forgetAccount(acc.id);
+  if (selectedSaved.value?.id === acc.id) useAnotherAccount();
+  loadSavedAccounts();
 }
 
 async function handleRegister() {
-  if (!regForm.value.name || !regForm.value.phone || !regForm.value.password) return;
-  isLoading.value = true;
   authError.value = '';
+  const pin = String(regForm.value.pin || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) {
+    authError.value = 'PIN must be 4 to 8 digits.';
+    return;
+  }
+  if (pin !== String(regForm.value.confirmPin || '').trim()) {
+    authError.value = 'The two PINs do not match.';
+    return;
+  }
+  if (!regForm.value.email) {
+    authError.value = 'Email is required.';
+    return;
+  }
+  isLoading.value = true;
   try {
     const targetPlan = route.query.plan || 'free';
-    await authStore.registerUser(regForm.value, targetPlan);
+    await authStore.registerUser(
+      { name: regForm.value.name, email: regForm.value.email, pin },
+      targetPlan,
+      remember.value
+    );
     router.push('/profiles');
   } catch (err) {
     authError.value = err.message || 'Registration failed. Please try again.';
@@ -308,14 +335,17 @@ async function handleRegister() {
 }
 
 async function handleLogin() {
-  if (!loginForm.value.identifier || !loginForm.value.password) return;
-  isLoading.value = true;
   authError.value = '';
+  isLoading.value = true;
   try {
-    await authStore.loginUser(loginForm.value);
+    await authStore.loginUser(
+      { identifier: loginForm.value.identifier, pin: loginForm.value.pin },
+      remember.value
+    );
+    loadSavedAccounts();
     router.push('/profiles');
   } catch (err) {
-    authError.value = err.message || 'Invalid credentials. Please check your phone/email and password.';
+    authError.value = err.message || 'Invalid email or PIN.';
   } finally {
     isLoading.value = false;
   }

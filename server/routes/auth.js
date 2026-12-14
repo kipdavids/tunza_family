@@ -15,13 +15,15 @@ function normalizePhone(phone) {
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { name, phone, email, password, plan = 'free' } = req.body;
+    const { name, phone, email, plan = 'free' } = req.body;
+    // The parent's credential is a numeric PIN (4-8 digits), not a password.
+    const pin = String(req.body.pin ?? req.body.password ?? '').trim();
 
     if (!name || (!phone && !email)) {
       return res.status(400).json({ error: 'Name and either phone or email are required' });
     }
-    if (!password || String(password).length < 4) {
-      return res.status(400).json({ error: 'Password is required (min 4 characters).' });
+    if (!/^\d{4,8}$/.test(pin)) {
+      return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
     }
 
     const normPhone = normalizePhone(phone);
@@ -60,8 +62,8 @@ router.post('/register', async (req, res) => {
     });
 
     let passwordHash = null;
-    if (password) {
-      passwordHash = await bcrypt.hash(String(password), 10);
+    if (pin) {
+      passwordHash = await bcrypt.hash(pin, 10);
     }
 
     const userId = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
@@ -75,9 +77,9 @@ router.post('/register', async (req, res) => {
     // (no shared defaults). They can set a PIN later from the curator.
     const ownerProfileId = 'prof_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
     await db.execute({
-      sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band)
-            VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all')`,
-      args: [ownerProfileId, accountId, name]
+      sql: `INSERT INTO profiles (id, account_id, name, avatar, type, role, status, age_band, pin_hash)
+            VALUES (?, ?, ?, '🛡️', 'adult', 'primary_owner', 'active', 'all', ?)`,
+      args: [ownerProfileId, accountId, name, passwordHash]
     });
 
     const session = await createSession({
@@ -111,10 +113,11 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const identifier = req.body.identifier || req.body.email || req.body.phone || req.body.username;
-    const password = req.body.password;
+    // Accept `pin` (new UI) or `password` (legacy clients).
+    const pin = req.body.pin ?? req.body.password;
 
     if (!identifier) {
-      return res.status(400).json({ error: 'Phone or email is required' });
+      return res.status(400).json({ error: 'Email or phone is required' });
     }
 
     const idStr = String(identifier).trim();
@@ -140,15 +143,15 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Account not found. Please register first.' });
     }
 
-    if (!password) {
-      return res.status(401).json({ error: 'Password is required.' });
+    if (!pin) {
+      return res.status(401).json({ error: 'PIN is required.' });
     }
     if (!user.password_hash) {
-      return res.status(401).json({ error: 'This account has no password set. Please reset or contact support.' });
+      return res.status(401).json({ error: 'This account has no PIN set. Please reset or contact support.' });
     }
-    const match = await bcrypt.compare(String(password), user.password_hash);
+    const match = await bcrypt.compare(String(pin), user.password_hash);
     if (!match) {
-      return res.status(401).json({ error: 'Incorrect password. Please try again.' });
+      return res.status(401).json({ error: 'Incorrect PIN. Please try again.' });
     }
 
     const profsRes = await db.execute({
