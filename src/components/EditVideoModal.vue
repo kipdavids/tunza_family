@@ -45,9 +45,9 @@
       <!-- Form Body -->
       <div class="p-6 overflow-y-auto space-y-5">
         <div>
-          <label class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+          <span class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
             Who is this video for?
-          </label>
+          </span>
 
           <div
             class="grid grid-cols-2 gap-1 p-1 rounded-2xl border mb-2"
@@ -107,6 +107,7 @@
                 <input
                   v-model="profileSearchQuery"
                   type="text"
+                  aria-label="Search profiles"
                   placeholder="Search profiles..."
                   class="w-full rounded-xl py-1.5 px-2.5 text-xs border outline-none"
                   :style="{
@@ -167,8 +168,9 @@
 
         <!-- Title Input -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Video Title</label>
+          <label for="edit-video-title" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Video Title</label>
           <input
+            id="edit-video-title"
             v-model="form.title"
             type="text"
             required
@@ -184,8 +186,9 @@
 
         <!-- Author / Creator Account -->
         <div>
-          <label class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Creator / Account Name</label>
+          <label for="edit-video-author" class="block text-xs font-bold mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Creator / Account Name</label>
           <input
+            id="edit-video-author"
             v-model="form.author"
             type="text"
             class="w-full rounded-xl px-3.5 py-2.5 text-xs outline-none border transition"
@@ -204,9 +207,9 @@
           <!-- Categories Searchable Dropdown (Optional) -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+              <span class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
                 Categories <span class="font-normal text-[10px] lowercase">(optional)</span>
-              </label>
+              </span>
               <span v-if="form.category_tags.length > 0" class="text-[10px] text-teal-600 font-bold">
                 {{ form.category_tags.length }}
               </span>
@@ -240,6 +243,7 @@
                   <input
                     v-model="categorySearchQuery"
                     type="text"
+                    aria-label="Search categories"
                     placeholder="Search categories..."
                     class="w-full rounded-xl py-1.5 px-2.5 text-xs border outline-none"
                     :style="{

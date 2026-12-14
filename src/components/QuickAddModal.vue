@@ -41,9 +41,9 @@
 
       <!-- 1. WHO IS THIS FOR? -->
       <div class="mb-5">
-        <label class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+        <span class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
           Who is this video for?
-        </label>
+        </span>
 
         <!-- Kid / Parent separation -->
         <div
@@ -105,6 +105,7 @@
               <input
                 v-model="profileSearchQuery"
                 type="text"
+                aria-label="Search profiles"
                 placeholder="Search profiles..."
                 class="w-full rounded-xl py-1.5 px-2.5 text-xs border outline-none"
                 :style="{
@@ -151,11 +152,12 @@
 
       <!-- 2. URL Input Field -->
       <div class="mb-5">
-        <label class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+        <label for="quickadd-url" class="block text-xs font-bold mb-1.5 uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
           Video URL
         </label>
         <div class="relative">
           <input
+            id="quickadd-url"
             v-model="url"
             @input="onUrlInput"
             @paste="onUrlPaste"
@@ -216,8 +218,9 @@
         </div>
 
         <div class="flex-1 min-w-0">
-          <label class="block text-[11px] font-semibold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Title</label>
+          <label for="quickadd-title" class="block text-[11px] font-semibold mb-1" :style="{ color: 'var(--ink-soft, #64748b)' }">Title</label>
           <input
+            id="quickadd-title"
             v-model="preview.title"
             type="text"
             class="w-full rounded-xl px-3 py-1.5 text-xs outline-none border transition"
@@ -240,9 +243,9 @@
         <!-- Categories Searchable Dropdown (Optional) -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            <span class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
               Categories <span class="font-normal text-[10px] lowercase">(optional)</span>
-            </label>
+            </span>
             <span v-if="selectedTags.length > 0" class="text-[10px] text-teal-600 font-bold">
               {{ selectedTags.length }} selected
             </span>
@@ -276,6 +279,7 @@
                 <input
                   v-model="categorySearchQuery"
                   type="text"
+                  aria-label="Search categories"
                   placeholder="Search categories..."
                   class="w-full rounded-xl py-1.5 px-2.5 text-xs border outline-none"
                   :style="{
@@ -324,9 +328,9 @@
         <!-- Legacy pool assignments are retained in data but no longer part of the workflow. -->
         <div v-if="false">
           <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
+            <span class="block text-xs font-bold uppercase tracking-wider" :style="{ color: 'var(--ink-soft, #64748b)' }">
               Assigned Pools <span class="font-normal text-[10px] lowercase">(optional)</span>
-            </label>
+            </span>
             <span v-if="selectedPoolIds.length > 0" class="text-[10px] text-teal-600 font-bold">
               {{ selectedPoolIds.length }} selected
             </span>
@@ -360,6 +364,7 @@
                 <input
                   v-model="poolSearchQuery"
                   type="text"
+                  aria-label="Search pools"
                   placeholder="Search pools..."
                   class="w-full rounded-xl py-1.5 px-2.5 text-xs border outline-none"
                   :style="{

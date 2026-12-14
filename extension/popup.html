@@ -47,7 +47,7 @@
 
     <!-- Target Pool Selector -->
     <span class="label">Assign to Pool</span>
-    <select id="pool-select" class="pool-select">
+    <select id="pool-select" aria-label="Assign to pool" class="pool-select">
       <option value="pool_shared">Household Shared (All Family)</option>
       <option value="pool_baby">Baby Sensory & Lullabies (0-2 yrs)</option>
       <option value="pool_amani">Junior STEM & Stories (6-9 yrs)</option>
@@ -64,10 +64,10 @@
   <!-- Settings Tab -->
   <div id="panel-settings" style="display: none;">
     <span class="label">Tunza Server URL</span>
-    <input id="server-url" type="text" class="input-field" placeholder="https://tunza-topaz.vercel.app" value="https://tunza-topaz.vercel.app" />
+    <input id="server-url" type="text" aria-label="Tunza server URL" class="input-field" placeholder="https://tunza-topaz.vercel.app" value="https://tunza-topaz.vercel.app" />
 
     <span class="label">API Bearer Token</span>
-    <input id="api-token" type="password" class="input-field" placeholder="tunza_ext_..." value="tunza_ext_dev_token_123" />
+    <input id="api-token" type="password" aria-label="API bearer token" class="input-field" placeholder="tunza_ext_..." value="tunza_ext_dev_token_123" />
 
     <button id="btn-save-settings" class="btn-send">Save Settings</button>
     <div id="settings-status" style="display: none;" class="status-msg"></div>

@@ -82,7 +82,9 @@
         <!-- Big Search Bar -->
         <div class="safe-searchbar">
           <input
+            id="channel-search"
             v-model="searchInput"
+            aria-label="Channel name, handle or URL"
             @keyup.enter="handleSearch"
             placeholder="Search channel name, @handle or paste YouTube channel URL..."
           />

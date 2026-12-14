@@ -208,6 +208,7 @@
             <input
               v-model="searchQuery"
               type="text"
+              aria-label="Search videos"
               placeholder="Quick search videos by title, author, or tag..."
               class="w-full rounded-xl pl-10 pr-3 py-2 text-xs outline-none border transition-all"
               :style="{
@@ -257,9 +258,10 @@
           <div class="rounded-2xl border p-4 shadow-sm" :style="{ backgroundColor: 'var(--card, #ffffff)', borderColor: 'var(--line, #e2e8f0)' }">
             <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
               <div class="flex-1">
-                <label class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Quick add a safe video</label>
+                <label for="quick-add-input" class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" :style="{ color: 'var(--ink-soft, #64748b)' }">Quick add a safe video</label>
                 <div class="flex gap-2">
                   <input
+                    id="quick-add-input"
                     v-model="quickAddInput"
                     type="url"
                     inputmode="url"
@@ -331,6 +333,7 @@
                       <input
                         v-model="poolSearchTerm"
                         type="text"
+                        aria-label="Search pools"
                         placeholder="Search pools..."
                         class="w-full rounded-lg pl-8 pr-2.5 py-1.5 text-xs outline-none border transition"
                         :style="{
@@ -437,6 +440,7 @@
                       <input
                         v-model="categorySearchTerm"
                         type="text"
+                        aria-label="Search categories"
                         placeholder="Search categories..."
                         class="w-full rounded-lg pl-8 pr-2.5 py-1.5 text-xs outline-none border transition"
                         :style="{
@@ -1170,8 +1174,9 @@
 
               <div class="space-y-3 text-xs">
                 <div>
-                  <label class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">Household Name</label>
+                  <label for="billing-household-name" class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">Household Name</label>
                   <input
+                    id="billing-household-name"
                     v-model="billingForm.household_name"
                     type="text"
                     placeholder="e.g. The Kimutai Household"
@@ -1186,8 +1191,9 @@
 
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">M-Pesa Phone</label>
+                    <label for="billing-phone" class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">M-Pesa Phone</label>
                     <input
+                      id="billing-phone"
                       v-model="billingForm.billing_phone"
                       type="text"
                       placeholder="0712345678"
@@ -1200,8 +1206,9 @@
                     />
                   </div>
                   <div>
-                    <label class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">KRA PIN (Optional)</label>
+                    <label for="billing-kra-pin" class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">KRA PIN (Optional)</label>
                     <input
+                      id="billing-kra-pin"
                       v-model="billingForm.kra_pin"
                       type="text"
                       placeholder="A012345678Z"
@@ -1216,8 +1223,9 @@
                 </div>
 
                 <div>
-                  <label class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">Receipt Email</label>
+                  <label for="billing-email" class="block mb-1 font-semibold" :style="{ color: 'var(--ink-soft, #64748b)' }">Receipt Email</label>
                   <input
+                    id="billing-email"
                     v-model="billingForm.billing_email"
                     type="email"
                     placeholder="parent@example.com"
@@ -1339,7 +1347,7 @@
               <button v-for="emoji in brandEmojiOptions" :key="emoji" type="button" @click="brandEmoji = emoji; brandLogo = ''" :aria-pressed="brandEmoji === emoji && !brandLogo" class="grid h-10 w-10 place-items-center rounded-xl border text-xl transition hover:scale-105" :style="{ borderColor: brandEmoji === emoji && !brandLogo ? 'var(--teal, #1d8f76)' : 'var(--line, #e2e8f0)', backgroundColor: brandEmoji === emoji && !brandLogo ? 'var(--accent-soft, rgba(29,143,118,0.12))' : 'var(--paper, #f8fafc)' }">{{ emoji }}</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <input ref="brandLogoInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="handleBrandLogoFile" />
+              <input ref="brandLogoInput" id="brand-logo-input" aria-label="Brand logo image" class="hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="handleBrandLogoFile" />
               <button type="button" @click="brandLogoInput?.click()" class="rounded-xl border px-3 py-2 text-xs font-semibold transition hover:opacity-80" :style="{ borderColor: 'var(--line, #e2e8f0)', backgroundColor: 'var(--paper, #f8fafc)' }">Upload logo</button>
               <button v-if="brandLogo" type="button" @click="brandLogo = ''" class="rounded-xl border px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50" :style="{ borderColor: 'var(--line, #e2e8f0)' }">Use icon instead</button>
               <span class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">PNG, JPG, or WebP · up to 1 MB</span>

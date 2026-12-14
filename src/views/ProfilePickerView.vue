@@ -191,8 +191,9 @@
 
         <form @submit.prevent="submitCreateProfile" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Profile Name</label>
+            <label for="new-profile-name" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Profile Name</label>
             <input
+              id="new-profile-name"
               v-model="newProfileForm.name"
               type="text"
               placeholder="e.g. Maya, David, Liam"
@@ -202,7 +203,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Profile Type</label>
+            <span class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Profile Type</span>
             <div class="grid grid-cols-2 gap-2">
               <button v-if="false"
                 type="button"
@@ -233,8 +234,9 @@
 
           <!-- Child Age Band -->
           <div v-if="newProfileForm.type === 'child'">
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Age Band</label>
+            <label for="new-profile-age" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Age Band</label>
             <select
+              id="new-profile-age"
               v-model="newProfileForm.age_band"
               class="w-full bg-[#061a14] border border-[#1b4a38] rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-[#25a386] outline-none"
             >
@@ -247,8 +249,9 @@
 
           <!-- Child username + password -->
           <div v-if="newProfileForm.type === 'child'">
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Kid username</label>
+            <label for="new-profile-username" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Kid username</label>
             <input
+              id="new-profile-username"
               v-model="newProfileForm.username"
               type="text"
               placeholder="e.g. amani"
@@ -257,8 +260,9 @@
             />
           </div>
           <div v-if="newProfileForm.type === 'child'">
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Kid password (set by parent)</label>
+            <label for="new-profile-password" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Kid password (set by parent)</label>
             <input
+              id="new-profile-password"
               v-model="newProfileForm.password"
               type="password"
               placeholder="Set a password for this child"
@@ -268,15 +272,16 @@
             <p class="mt-1 text-[10px] text-[#8fb0a3]">The child will use this username + password to sign in. If they forget, they can ask you to approve.</p>
           </div>
           <div v-if="newProfileForm.type === 'child'">
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Interests and tags</label>
-            <input v-model="newProfileForm.tags" type="text" placeholder="science, animals, music" class="w-full bg-[#061a14] border border-[#1b4a38] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+            <label for="new-profile-tags" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Interests and tags</label>
+            <input id="new-profile-tags" v-model="newProfileForm.tags" type="text" placeholder="science, animals, music" class="w-full bg-[#061a14] border border-[#1b4a38] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
             <p class="mt-1 text-[10px] text-[#8fb0a3]">These tags help choose videos for this child.</p>
           </div>
 
           <!-- Adult PIN -->
           <div v-if="false && newProfileForm.type === 'adult'">
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">4-Digit PIN</label>
+            <label for="new-profile-pin" class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">4-Digit PIN</label>
             <input
+              id="new-profile-pin"
               v-model="newProfileForm.pin"
               type="password"
               maxlength="4"
@@ -289,7 +294,7 @@
 
           <!-- Avatar Emoji Selector -->
           <div>
-            <label class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Choose Avatar</label>
+            <span class="block text-xs font-semibold text-[#bfd4cc] mb-1.5">Choose Avatar</span>
             <div class="flex flex-wrap gap-2">
               <button
                 type="button"

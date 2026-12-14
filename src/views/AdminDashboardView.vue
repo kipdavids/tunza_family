@@ -145,6 +145,7 @@
               v-model="searchQuery"
               @input="loadAccounts"
               type="text"
+              aria-label="Search households"
               placeholder="Search by household name, phone, email, or M-Pesa receipt..."
               class="w-full pl-9 pr-4 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-xs text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]"
             />
@@ -155,6 +156,7 @@
             <select
               v-model="selectedPlanFilter"
               @change="loadAccounts"
+              aria-label="Filter by plan"
               class="px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-xs text-[#bfd4cc] focus:outline-none"
             >
               <option value="all">All Plans</option>
@@ -166,6 +168,7 @@
             <select
               v-model="selectedStatusFilter"
               @change="loadAccounts"
+              aria-label="Filter by subscription status"
               class="px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-xs text-[#bfd4cc] focus:outline-none"
             >
               <option value="all">All Statuses</option>
@@ -264,7 +267,7 @@
         <div class="rounded-2xl border border-[#123528] bg-[#0a241c] p-4 space-y-2">
           <h2 class="text-sm font-bold text-white">Client login support</h2>
           <p class="text-xs text-[#8fb0a3]">Create a one-time reset link for a parent login. It expires after one hour; the client chooses their own password.</p>
-          <input v-model="supportSearch" @input="loadAdminUsers" type="search" placeholder="Search name, email, phone, or household" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2 text-xs text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]" />
+          <input v-model="supportSearch" @input="loadAdminUsers" type="search" aria-label="Search parent logins" placeholder="Search name, email, phone, or household" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2 text-xs text-white placeholder-[#5f8778] focus:outline-none focus:border-[#25a386]" />
         </div>
         <div class="overflow-x-auto rounded-2xl border border-[#123528] bg-[#0a241c]">
           <table class="w-full text-left text-xs">
@@ -391,8 +394,8 @@
 
         <div class="space-y-3 text-xs">
           <div>
-            <label class="block text-[#8fb0a3] mb-1 font-semibold">Select Plan Tier:</label>
-            <select v-model="overrideModal.plan_id" class="w-full px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-white focus:outline-none">
+            <label for="override-plan" class="block text-[#8fb0a3] mb-1 font-semibold">Select Plan Tier:</label>
+            <select id="override-plan" v-model="overrideModal.plan_id" class="w-full px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-white focus:outline-none">
               <option value="monthly">Tunza Monthly (KES 600)</option>
               <option value="annual_limited">Tunza Annual Limited (KES 6,000)</option>
               <option value="free">Free Explorer</option>
@@ -400,8 +403,8 @@
           </div>
 
           <div>
-            <label class="block text-[#8fb0a3] mb-1 font-semibold">Subscription Status:</label>
-            <select v-model="overrideModal.status" class="w-full px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-white focus:outline-none">
+            <label for="override-status" class="block text-[#8fb0a3] mb-1 font-semibold">Subscription Status:</label>
+            <select id="override-status" v-model="overrideModal.status" class="w-full px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-white focus:outline-none">
               <option value="active">Active (Paid)</option>
               <option value="trialing">Trialing (Free Trial)</option>
               <option value="in_grace_period">In Grace Period</option>
@@ -410,8 +413,9 @@
           </div>
 
           <div>
-            <label class="block text-[#8fb0a3] mb-1 font-semibold">Days to Extend:</label>
+            <label for="override-days" class="block text-[#8fb0a3] mb-1 font-semibold">Days to Extend:</label>
             <input
+              id="override-days"
               v-model="overrideModal.extend_days"
               type="number"
               class="w-full px-3 py-2 rounded-xl bg-[#061a14] border border-[#123528] text-white focus:outline-none"
@@ -419,8 +423,9 @@
           </div>
 
           <div>
-            <label class="block text-[#8fb0a3] mb-1 font-semibold">Admin Internal Note:</label>
+            <label for="override-note" class="block text-[#8fb0a3] mb-1 font-semibold">Admin Internal Note:</label>
             <input
+              id="override-note"
               v-model="overrideModal.note"
               type="text"
               placeholder="e.g. VIP founding family compliment"

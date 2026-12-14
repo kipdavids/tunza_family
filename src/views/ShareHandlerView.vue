@@ -54,7 +54,7 @@
 
       <!-- Target Pools -->
       <div class="mb-5">
-        <label class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">Target Pools</label>
+        <span class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">Target Pools</span>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label
             v-for="pool in pools"
@@ -79,10 +79,10 @@
 
       <!-- Categories / Tags -->
       <div class="mb-6">
-        <label class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">
+        <span class="block text-xs font-semibold text-[#bfd4cc] mb-2 uppercase tracking-wider">
           Categories &amp; Tags
           <span v-if="selectedTags.length" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#1d8f76]/30 text-[#bfe7dc] normal-case">{{ selectedTags.length }} selected</span>
-        </label>
+        </span>
 
         <!-- Selected tags (tap to remove) -->
         <div v-if="selectedTags.length" class="flex flex-wrap gap-1.5 mb-2">

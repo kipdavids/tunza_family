@@ -42,8 +42,10 @@
             <div class="input-wrap">
               <i class="ti ti-link"></i>
               <input
+                id="share-url"
                 v-model="inputUrl"
                 type="text"
+                aria-label="YouTube video link"
                 placeholder="Paste any YouTube video link (e.g. youtube.com/watch?v=...)"
                 :disabled="isLoading"
               />
@@ -80,7 +82,7 @@
                 <h3>{{ createdLink.title }}</h3>
                 <p>Channel: {{ createdLink.author }}</p>
                 <div class="url-copy-field">
-                  <input :value="createdLink.url" readonly @click="$event.target.select()" />
+                  <input id="share-result-url" :value="createdLink.url" readonly aria-label="Generated Tunza link" @click="$event.target.select()" />
                 </div>
               </div>
             </div>

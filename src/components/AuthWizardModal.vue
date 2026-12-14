@@ -18,8 +18,9 @@
 
         <form @submit.prevent="submitRegistration" class="wizard-form">
           <div class="form-group">
-            <label>Your Name</label>
+            <label for="wiz-name">Your Name</label>
             <input
+              id="wiz-name"
               v-model="regForm.name"
               type="text"
               placeholder="e.g. Mama Liam / David"
@@ -28,8 +29,9 @@
           </div>
 
           <div class="form-group">
-            <label>Email</label>
+            <label for="wiz-email">Email</label>
             <input
+              id="wiz-email"
               v-model="regForm.email"
               type="email"
               placeholder="you@domain.com"
@@ -39,12 +41,12 @@
           </div>
 
           <div class="form-group">
-            <label>Account password</label>
-            <input v-model="regForm.password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required />
+            <label for="wiz-password">Account password</label>
+            <input id="wiz-password" v-model="regForm.password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required />
           </div>
           <div class="form-group">
-            <label>Confirm password</label>
-            <input v-model="regForm.confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Enter it again" required />
+            <label for="wiz-confirm-password">Confirm password</label>
+            <input id="wiz-confirm-password" v-model="regForm.confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Enter it again" required />
           </div>
 
           <div v-if="regError" class="auth-error-banner">
@@ -83,8 +85,9 @@
           </div>
 
           <div class="form-group">
-            <label>Email or Phone</label>
+            <label for="wiz-login-identifier">Email or Phone</label>
             <input
+              id="wiz-login-identifier"
               v-model="loginForm.identifier"
               type="text"
               placeholder="parent@gmail.com"
@@ -94,9 +97,10 @@
 
           <div class="form-group">
             <div class="label-with-action">
-              <label>PIN</label>
+              <label for="wiz-login-pin">PIN</label>
             </div>
             <input
+              id="wiz-login-pin"
               v-model="loginForm.password"
               type="password"
               inputmode="numeric"
@@ -250,7 +254,7 @@
 
           <div class="phone-edit-box">
             <div class="phone-label-row">
-              <label>Safaricom Phone Number</label>
+              <label for="wiz-mpesa-phone">Safaricom Phone Number</label>
               <button
                 type="button"
                 @click="isEditingPhone = !isEditingPhone"
@@ -260,6 +264,7 @@
               </button>
             </div>
             <input
+              id="wiz-mpesa-phone"
               v-model="mpesaPhoneInput"
               type="tel"
               placeholder="0712 345 678"
@@ -348,12 +353,12 @@
         </div>
         <form @submit.prevent="submitParentPin" class="wizard-form">
           <div class="form-group">
-            <label>4-digit parent PIN</label>
-            <input v-model="parentPinForm.pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+            <label for="wiz-parent-pin">4-digit parent PIN</label>
+            <input id="wiz-parent-pin" v-model="parentPinForm.pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
           </div>
           <div class="form-group">
-            <label>Confirm parent PIN</label>
-            <input v-model="parentPinForm.confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
+            <label for="wiz-parent-pin-confirm">Confirm parent PIN</label>
+            <input id="wiz-parent-pin-confirm" v-model="parentPinForm.confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required />
           </div>
           <div v-if="parentPinError" class="auth-error-banner"><span>{{ parentPinError }}</span></div>
           <button type="submit" class="btn btn-primary btn-full form-submit-btn" :disabled="isSavingParentPin">
@@ -374,8 +379,9 @@
 
         <form @submit.prevent="saveFamilyAndLaunch" class="wizard-form">
           <div class="form-group">
-            <label>Child's Name or Nickname</label>
+            <label for="wiz-kid-name">Child's Name or Nickname</label>
             <input
+              id="wiz-kid-name"
               v-model="kidForm.name"
               type="text"
               placeholder="e.g. Liam, Zuri, Maya"
@@ -384,7 +390,7 @@
           </div>
 
           <div class="form-group">
-            <label>Developmental Age Band</label>
+            <span>Developmental Age Band</span>
             <div class="age-bands-selector">
               <div
                 v-for="band in ageBands"
@@ -403,7 +409,7 @@
           </div>
 
           <div class="form-group">
-            <label>Choose Profile Avatar</label>
+            <span>Choose Profile Avatar</span>
             <div class="avatar-palette">
               <button
                 type="button"

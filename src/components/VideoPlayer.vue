@@ -296,7 +296,9 @@
 
           <!-- Interactive Native Drag/Scrub Input Overlay -->
           <input
+            id="scrubber-range"
             type="range"
+            aria-label="Seek video"
             min="0"
             :max="duration || 100"
             step="0.1"

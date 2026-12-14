@@ -213,7 +213,7 @@
       <section class="section faq-section">
         <div class="faq-container">
           <div class="heading center">
-            <label class="section-label">PRICING FAQS</label>
+            <span class="section-label">PRICING FAQS</span>
             <h2 class="section-title">Commonly Asked Questions</h2>
           </div>
 
