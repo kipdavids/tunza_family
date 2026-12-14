@@ -81,7 +81,7 @@ function metaContent(html, property) {
 
 function cleanTitle(value) {
   return decodeEntities(value)
-    .replace(/\s*#[\w]+/g, '')
+    .replace(/#[\w]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

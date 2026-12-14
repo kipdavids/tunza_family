@@ -71,13 +71,19 @@ function setStorage(key, val) {
 }
 
 // Only ever send the API token to a plain http(s) origin.
+function stripTrailingSlashes(value) {
+  let out = String(value || '');
+  while (out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+}
+
 function normalizeServerUrl(value) {
-  const raw = String(value || '').trim().replace(/\/+$/, '');
+  const raw = stripTrailingSlashes(String(value || '').trim());
   if (!raw) return '';
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    return parsed.origin + stripTrailingSlashes(parsed.pathname);
   } catch (e) {
     return '';
   }

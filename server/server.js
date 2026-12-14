@@ -23,6 +23,7 @@ const categoriesRouter = require('./routes/categories');
 const safetyRouter = require('./routes/safety');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 4100;
 
 // Behind Vercel / cPanel proxies, so req.ip and req.protocol are meaningful.

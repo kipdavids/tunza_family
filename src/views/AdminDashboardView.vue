@@ -378,7 +378,7 @@
           <h3 class="text-base font-bold text-white">Reset link for {{ resetLinkModal.user?.name }}</h3>
           <p class="mt-1 text-xs text-[#8fb0a3]">Send this link to {{ resetLinkModal.user?.email }} through your trusted support channel. It expires at {{ new Date(resetLinkModal.expiresAt).toLocaleString() }} and works once.</p>
         </div>
-        <input readonly :value="resetLinkModal.url" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2.5 text-xs text-white" />
+        <input id="reset-link-url" readonly aria-label="Password reset link" :value="resetLinkModal.url" class="w-full rounded-xl border border-[#123528] bg-[#061a14] px-3 py-2.5 text-xs text-white" />
         <p v-if="resetLinkCopied" role="status" class="text-xs text-emerald-300">Link copied. It will no longer be shown after this window closes.</p>
         <div class="flex justify-end gap-2"><button @click="closeResetLink" class="rounded-xl px-3 py-2 text-xs text-[#8fb0a3] hover:text-white">Close</button><button @click="copyResetLink" class="rounded-xl bg-[#1d8f76] px-4 py-2 text-xs font-bold text-white">Copy reset link</button></div>
       </section>
