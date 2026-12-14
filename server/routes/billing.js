@@ -157,9 +157,9 @@ router.get('/invoice/:id', async (req, res) => {
         ...invoice,
         amount_formatted: `KES ${Number(invoice.amount_kes).toLocaleString()}`,
         issuer: {
-          name: 'Tunza Family Media / Dukadash Technologies Ltd',
+          name: 'Tunza Family Media',
           address: 'Nairobi, Kenya',
-          support_email: 'support@tunza.dukadash.co.ke',
+          support_email: 'support@tunza.app',
           support_phone: '+254 700 000 000',
           kra_pin: 'P051234567Z'
         },

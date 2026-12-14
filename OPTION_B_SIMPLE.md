@@ -1,6 +1,6 @@
-# Simple 3-Step Guide: Deploying Tunza to dukadash.co.ke/tunza
+# Simple 3-Step Guide: Deploying Tunza to your own server
 
-Since DukaDash and Node.js are already running on your server, follow these 3 simple steps:
+Since Node.js is already running on your server, follow these 3 simple steps:
 
 ---
 
@@ -25,7 +25,7 @@ Since DukaDash and Node.js are already running on your server, follow these 3 si
 
 ### Step 3: Done! Visit your site
 Open your browser and go to:
-👉 **`https://dukadash.co.ke/tunza/`**
+👉 **`https://your-domain.com/tunza/`**
 
 - **Adult PIN**: `1234` (Unlocks Curator Mode)
 - **Profiles**: David, Spouse, Baby (8mo), Amani (6yo), Baraka (14yo)

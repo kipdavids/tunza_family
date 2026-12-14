@@ -18,7 +18,7 @@ function copyFolderSync(from, to, excludeDirs = []) {
   });
 }
 
-console.log('📦 Building Tunza for dukadash.co.ke/tunza (Option B)...');
+console.log('📦 Building Tunza deployment packages (cPanel / subpath)...');
 
 try {
   // 1. Build Vue 3 Frontend

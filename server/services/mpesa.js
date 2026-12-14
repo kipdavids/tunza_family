@@ -19,7 +19,7 @@ const CONSUMER_KEY = process.env.MPESA_CONSUMER_KEY || 'sandbox_consumer_key_pla
 const CONSUMER_SECRET = process.env.MPESA_CONSUMER_SECRET || 'sandbox_consumer_secret_placeholder';
 const SHORTCODE = process.env.MPESA_SHORTCODE || '174379'; // 174379 is standard Safaricom Lipa Na M-Pesa Sandbox Paybill
 const PASSKEY = process.env.MPESA_PASSKEY || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919'; // Safaricom public sandbox passkey
-const CALLBACK_URL = process.env.MPESA_CALLBACK_URL || 'https://tunza.dukadash.co.ke/api/mpesa/callback';
+const CALLBACK_URL = process.env.MPESA_CALLBACK_URL || 'https://tunza-topaz.vercel.app/api/mpesa/callback';
 
 /**
  * Standardize phone numbers to Safaricom format: 2547XXXXXXXX or 2541XXXXXXXX

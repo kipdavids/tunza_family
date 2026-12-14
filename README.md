@@ -99,7 +99,7 @@ extension/      Chrome MV3 "Send to Tunza" browser extension
 ## Deploy
 
 - **Vercel:** `npx vercel --prod` (builds with `npm run build`; the API runs as a serverless function).
-- **cPanel:** `node package_build.cjs` produces the frontend/backend/all-in-one zips. See [PUSH_TO_DUKADASH.md](PUSH_TO_DUKADASH.md) and [OPTION_B_SIMPLE.md](OPTION_B_SIMPLE.md).
+- **cPanel:** `node package_build.cjs` produces the frontend/backend/all-in-one zips. See [DEPLOYMENT.md](DEPLOYMENT.md) and [OPTION_B_SIMPLE.md](OPTION_B_SIMPLE.md).
 
 ## Notes
 

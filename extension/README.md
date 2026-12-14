@@ -45,7 +45,7 @@ Safari requires Web Extensions to be wrapped inside a lightweight macOS app cont
 3. Configure:
    - **Tunza Server URL**:
      - Local dev: `http://localhost:4100`
-     - Production: `https://dukadash.co.ke/tunza`
+     - Production: `https://tunza-topaz.vercel.app`
    - **API Bearer Token**: Paste the token generated from Tunza's Curator Mode (default dev token: `tunza_ext_dev_token_123`).
 4. Click **Save Settings**.
 

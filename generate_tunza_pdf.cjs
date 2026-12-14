@@ -649,7 +649,7 @@ const htmlContent = `<!DOCTYPE html>
           <span class="icon-pill icon-purple">🇰🇪</span>
           Phase 2: Local Beta
         </div>
-        <p><strong>Goal:</strong> Launch to Kenyan families via DukaDash ecosystem. Ship pre-curated <em>"Starter Packs"</em> (CBC curriculum, STEM, bedtime stories, African folklore).</p>
+        <p><strong>Goal:</strong> Launch to Kenyan families. Ship pre-curated <em>"Starter Packs"</em> (CBC curriculum, STEM, bedtime stories, African folklore).</p>
       </div>
 
       <div class="card">

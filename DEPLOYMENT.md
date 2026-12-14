@@ -1,18 +1,18 @@
-# Pushing Tunza to dukadash.co.ke/tunza — Deployment & Setup Guide
+# Deploying Tunza — Deployment & Setup Guide
 
-This guide provides clear, step-by-step instructions for deploying the **Tunza Family Video Curation Platform** to **`dukadash.co.ke/tunza`** (or `tunza.dukadash.co.ke`), directly mirroring the production architecture and 1-click sync flow used by the DukaDash project.
+This guide provides clear, step-by-step instructions for deploying the **Tunza Family Video Curation Platform** to a cPanel/DirectAdmin server (subpath or subdomain), or to Vercel.
 
 ---
 
 ## 🏗️ 1. Architecture Overview
 
-Tunza is built to deploy cleanly alongside DukaDash on your DirectAdmin / cPanel server:
+Tunza is built to deploy cleanly on a DirectAdmin / cPanel server:
 
 1. **Frontend**: Vue 3 + Vite compiled into high-performance static assets with relative pathing (`base: './'`). This guarantees assets load flawlessly whether mounted at the root (`/`) or in a subpath (`/tunza/`).
 2. **Backend**: Express.js server providing authenticated API endpoints (`/api/videos`, `/api/pools`, `/api/profiles`, `/api/metadata`, etc.) dual-mounted at both `/api` and `/tunza/api`.
 3. **Database Tier**:
    - **Default (Zero-Config)**: Embedded SQLite database (`tunza.db`) powered by `@libsql/client`. Pre-seeded with David, Spouse, Baby (8mo), Amani (6yo), and Baraka (14yo) with realistic curated pools.
-   - **Optional (Cloud Sync like DukaDash)**: Connects directly to Turso Cloud SQL (`libsql://...`) simply by adding `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to `.env`.
+   - **Optional (Cloud Sync)**: Connects directly to Turso Cloud SQL (`libsql://...`) simply by adding `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to `.env`.
 4. **1-Click Deployment Archive**: Automatically created at `tunza_cpanel_build.zip` using `node package_build.cjs`.
 
 ---
@@ -33,18 +33,18 @@ This script:
 
 ---
 
-## 🌐 3. Deploying to dukadash.co.ke/tunza
+## 🌐 3. Deploying to your domain
 
 You have three clean options for hosting Tunza on your server:
 
 ### Option A: DirectAdmin "Setup Node.js App" (Recommended)
 
-1. Log into your **DirectAdmin** or **cPanel** control panel for `dukadash.co.ke`.
+1. Log into your **DirectAdmin** or **cPanel** control panel for your domain.
 2. Go to **Setup Node.js App** -> **Create Application**:
    - **Node.js version**: 20.x or 22.x
    - **Application mode**: Production
    - **Application root**: `tunza` (or `apps/tunza`)
-   - **Application URL**: `tunza` (or assign dedicated subdomain `tunza.dukadash.co.ke`)
+   - **Application URL**: `tunza` (or assign a dedicated subdomain `tunza.your-domain.com`)
    - **Application startup file**: `server.js`
 3. Click **Create**.
 4. Open the **File Manager**:
@@ -96,10 +96,10 @@ If your server already runs Node.js apps on a background port (e.g. via PM2 or s
 
 ---
 
-### Option C: Subdomain Deployment (tunza.dukadash.co.ke)
+### Option C: Subdomain Deployment (tunza.your-domain.com)
 
-If you prefer a clean subdomain like `tunza.dukadash.co.ke`:
-1. In DirectAdmin / cPanel, create a Subdomain **`tunza.dukadash.co.ke`**.
+If you prefer a clean subdomain like `tunza.your-domain.com`:
+1. In DirectAdmin / cPanel, create a Subdomain **`tunza.your-domain.com`**.
 2. Point its document root to a new Node.js app.
 3. Upload and extract `tunza_cpanel_build.zip`.
 4. Install dependencies and start the app. The app automatically serves root `/` with zero subpath configuration needed!
@@ -130,7 +130,7 @@ The desktop extension is located in the **`extension/`** folder:
 2. Toggle on **Developer mode** in the top right.
 3. Click **Load unpacked** and select the `tunza/extension` folder.
 4. Click the **Tunza (🛡️)** icon in your browser toolbar -> click **Settings**:
-   - **Server URL**: `https://dukadash.co.ke/tunza` (or `http://localhost:4100`)
+   - **Server URL**: `https://your-domain.com/tunza` (or `http://localhost:4100`)
    - **API Token**: `tunza_ext_dev_token_123` (or generate a custom one from Tunza -> Curator Mode -> Browser Extension)
 5. Now, whenever you watch any YouTube, Vimeo, or TikTok video:
    - Click the toolbar icon to save with tags and pool selection.
@@ -141,7 +141,7 @@ The desktop extension is located in the **`extension/`** folder:
 ## 📱 6. Mobile Share Integration
 
 ### Android Native Share Target (PWA)
-1. Open `https://dukadash.co.ke/tunza` in Google Chrome on your Android phone.
+1. Open `https://your-domain.com/tunza` in Google Chrome on your Android phone.
 2. Tap the browser menu (three dots) -> **Install app** / **Add to Home screen**.
 3. Once installed, open YouTube, TikTok, or Twitter:
    - Tap **Share** -> pick **Tunza**.
@@ -151,7 +151,7 @@ The desktop extension is located in the **`extension/`** folder:
 1. Open the **Shortcuts** app on iOS.
 2. Create a new Shortcut with **"Receive URLs from Share Sheet"**.
 3. Add action: **Get contents of URL**:
-   - **URL**: `https://dukadash.co.ke/tunza/api/videos`
+   - **URL**: `https://your-domain.com/tunza/api/videos`
    - **Method**: `POST`
    - **Headers**:
      - `Content-Type`: `application/json`

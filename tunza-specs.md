@@ -9,7 +9,7 @@ Tunza is a child-safe, curated video platform for a household with children rang
 
 Tunza already has a foundation: a Curator Mode (for parents) and Kid Mode (for children), built on the YouTube IFrame Player API. This spec extends that foundation into a full ecosystem: web app, desktop browser extension, mobile share-target integration, multi-profile accounts, and (eventually) multi-platform video sources.
 
-**Deployment target:** `tunza.dukadash.co.ke` or `dukadash.co.ke/tunza`
+**Deployment target:** Vercel (`https://tunza-topaz.vercel.app`) or a cPanel/DirectAdmin subpath/subdomain
 
 ---
 

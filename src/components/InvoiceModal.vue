@@ -63,7 +63,7 @@
             </div>
             <div>
               <h2 class="text-lg font-black tracking-tight" :style="{ color: 'var(--ink, #12233a)' }">Tunza Family Media</h2>
-              <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">Dukadash Technologies Ltd • Nairobi, Kenya</p>
+              <p class="text-[11px]" :style="{ color: 'var(--ink-soft, #64748b)' }">Tunza Family Media • Nairobi, Kenya</p>
             </div>
           </div>
           <div class="text-left sm:text-right">
@@ -153,7 +153,7 @@
         <!-- Footer Notice -->
         <div class="pt-4 border-t text-[11px] text-center space-y-1" :style="{ borderColor: 'var(--line, #e2e8f0)', color: 'var(--ink-soft, #64748b)' }">
           <p>Thank you for keeping your family safe with Tunza. Valid for household, educational, or private viewing.</p>
-          <p>For questions or VAT exemptions, reach out via WhatsApp/support@tunza.dukadash.co.ke</p>
+          <p>For questions or VAT exemptions, reach out via WhatsApp/support@tunza.app</p>
         </div>
       </div>
     </div>

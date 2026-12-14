@@ -237,7 +237,7 @@ tunza/
 ├── README.md                  (stale) MWG example-gallery readme
 ├── MWG-UPGRADES.md            notes on the marketing homepage refactor
 ├── OPTION_B_SIMPLE.md         ­3-step cPanel deployment guide
-├── PUSH_TO_DUKADASH.md        full dukadash.co.ke deployment guide
+├── DEPLOYMENT.md              full cPanel / Vercel deployment guide
 ├── Tunza_Product_Presentation.html / .pdf   marketing deck
 └── tunza_cpanel_build.zip, tunza_backend.zip, tunza_public_html.zip
 ```
@@ -695,7 +695,7 @@ Plan entitlement keys: `max_profiles`, `max_channels`, `max_videos`, `share_link
 - `POST /api/mpesa/stkpush` → creates an `mpesa_transactions` row (pending).
 - `POST /api/mpesa/callback` (public webhook) → records result, and on success activates the subscription, writes an invoice, updates the user plan, and wakes dormant profiles.
 - `GET /api/mpesa/status/:checkoutRequestId` polls, `GET /api/mpesa/config` shows safe configuration, `POST /api/mpesa/simulate-confirm` fakes a successful payment for development.
-- Callback URL is configured by `MPESA_CALLBACK_URL` (default `https://tunza.dukadash.co.ke/api/mpesa/callback`).
+- Callback URL is configured by `MPESA_CALLBACK_URL` (default `https://tunza-topaz.vercel.app/api/mpesa/callback`).
 
 ---
 
