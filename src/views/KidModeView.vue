@@ -186,7 +186,7 @@ const checkScreenTime = async () => {
 
 const onPlayerClose = () => {
   activeVideo.value = null;
-  checkScreenTime();
+  void checkScreenTime();
 };
 
 

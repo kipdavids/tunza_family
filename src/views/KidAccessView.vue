@@ -156,7 +156,7 @@ async function requestNewLink(kid) {
 }
 
 onMounted(() => {
-  if (code.value.trim()) redeem();
+  if (code.value.trim()) void redeem();
 });
 </script>
 
